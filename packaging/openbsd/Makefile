@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Native8.0 source recipe only. Never invoked by portable validation.
 PACKAGE= aegvium-0.0.0
+HAPROXY_PACKAGE= haproxy-3.2.25
 ROOT= ${.CURDIR}/../..
 WORK= ${.CURDIR}/.source-package
 STAGE= ${WORK}/root
@@ -17,6 +18,7 @@ source-package:
 	@test "$$(id -u)" != 0
 	@case "$$(uname -m)" in amd64|arm64) ;; *) exit 1 ;; esac
 	@test "$$( ${GO_BUILD_ENV} go env GOVERSION)" = "go$$(cat '${ROOT}/.go-version')"
+	@pkg_info -e '${HAPROXY_PACKAGE}' >/dev/null || { echo 'Install the pinned HAProxy package before building Aegvium.' >&2; exit 1; }
 	@test ! -e '${WORK}'
 	@umask 077; mkdir '${WORK}'
 	@set -eu; set -- /usr/lib/libc.so.*; { [ "$$#" -eq 1 ] && [ -f "$$1" ] && [ ! -L "$$1" ]; } || exit 77; version=$${1##*/libc.so.}; major=$${version%%.*}; minor=$${version#*.}; { [ -n "$$major" ] && [ -n "$$minor" ] && [ "$$major" != "$$version" ]; } || exit 77; case "$$major$$minor" in *[!0-9]* ) exit 77 ;; esac; printf 'c.%s.%s\n' "$$major" "$$minor" > '${WORK}/libc.wantlib'
@@ -75,4 +77,4 @@ source-package:
 	install -d -m 0755 '${STAGE}/etc/rc.d'
 	install -m 0555 aegvium.rc '${STAGE}/etc/rc.d/aegvium'
 	# Separate native stock/product signature and exact recursive closure acceptance remain mandatory.
-	pkg_create -B '${STAGE}' -p /usr/local -d DESCR -f PLIST -P 'net/haproxy:=:haproxy-3.2.25' -W "$$(cat '${WORK}/libc.wantlib')" -D COMMENT='Standalone WAF source candidate' -D FULLPKGPATH=local/aegvium -D PORTSDIR=/usr/ports '${WORK}/${PACKAGE}'
+	pkg_create -A "$$(uname -m)" -B '${STAGE}' -p /usr/local -d DESCR -f PLIST -P 'net/haproxy:=:${HAPROXY_PACKAGE}' -W "$$(cat '${WORK}/libc.wantlib')" -D COMMENT='Standalone WAF source candidate' -D FULLPKGPATH=local/aegvium -D PORTSDIR=/usr/ports '${WORK}/${PACKAGE}.tgz'

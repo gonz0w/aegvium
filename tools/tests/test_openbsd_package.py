@@ -62,8 +62,12 @@ class OpenBSDPackageTests(unittest.TestCase):
         recipe = (ROOT / 'packaging/openbsd/Makefile').read_text()
         for required in ('GOTOOLCHAIN=local', 'GOPROXY=off', 'GOSUMDB=off',
                          'GOFLAGS=\'\'', '-mod=readonly', 'test "$$(uname -r)" = 8.0',
-                         "-P 'net/haproxy:=:haproxy-3.2.25'", '-B', '-p /usr/local'):
+                         'HAPROXY_PACKAGE= haproxy-3.2.25',
+                         "-P 'net/haproxy:=:${HAPROXY_PACKAGE}'",
+                         '-A "$$(uname -m)"', "'${WORK}/${PACKAGE}.tgz'", '-B', '-p /usr/local'):
             self.assertIn(required, recipe)
+        self.assertLess(recipe.index("pkg_info -e '${HAPROXY_PACKAGE}'"),
+                        recipe.index("mkdir '${WORK}'"))
         for guard in (
                 '{ [ "$$#" -eq 1 ] && [ -f "$$1" ] && [ ! -L "$$1" ]; } || exit 77;',
                 '{ [ -n "$$major" ] && [ -n "$$minor" ] && [ "$$major" != "$$version" ]; } || exit 77;',

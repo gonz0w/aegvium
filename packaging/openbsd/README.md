@@ -11,12 +11,15 @@ gates remain false. This does not make Draft126 an accepted appliance.
 `make source-package` is a fixed **native OpenBSD8.0** recipe for amd64/arm64.
 Its default target refuses77. It requires a new private `.source-package`,
 nonroot build, exact project Go version and independently authenticated local
-source/tool/module inputs. Module fetching and toolchain downloads are off.
+source/tool/module inputs. Install the authenticated `haproxy-3.2.25` package
+first so `pkg_create` can resolve its exact dependency from the local package
+database. The recipe checks this before creating output. Module fetching and toolchain downloads are off.
 It builds the existing real I, C supervisor S, frontend owner, commissioning and fixed service-client
 source entries; their operational gates are retained. The Go source and C units
 are the same runtime code, not package-specific refusal replacements.
 
-The source development name is `aegvium-0.0.0`; `pkg_create -B` uses only the new
+The source archive is `.source-package/aegvium-0.0.0.tgz`. The native
+architecture is recorded in the package metadata. `pkg_create -B` uses only the new
 stage, `/usr/local` prefix, the literal PLIST/DESCR and
 `-P net/haproxy:=:haproxy-3.2.25`. That identifies the selected default dependency,
 not authenticated package bytes or its recursively resolved closure. No Vectivium
