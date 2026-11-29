@@ -11,6 +11,7 @@ import (
 )
 
 const nativeServiceQualified = false
+const inspectorPath = directory + "/inspector.sock"
 
 var clientAttempted bool
 var retainedClientFD = -1

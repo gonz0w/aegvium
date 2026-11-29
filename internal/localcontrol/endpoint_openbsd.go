@@ -12,7 +12,6 @@ import (
 
 const directory = "/var/run/aegvium"
 const frontendPath = directory + "/frontend.sock"
-const inspectorPath = directory + "/inspector.sock"
 
 func root() bool {
 	return os.Getuid() == 0 && os.Geteuid() == 0 && os.Getgid() == 0 && os.Getegid() == 0
@@ -51,7 +50,7 @@ type Frontend struct {
 }
 
 func OpenFrontendSource() (*Frontend, error) {
-	if frontendAttempted || !root() {
+	if frontendAttempted || retainedFrontend != nil || !root() {
 		return nil, ErrUnavailable
 	}
 	frontendAttempted = true

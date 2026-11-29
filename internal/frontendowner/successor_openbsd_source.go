@@ -71,8 +71,10 @@ func prepareSuccessorBefore(deadline time.Time) error {
 	if e != nil {
 		return ErrUnavailable
 	}
-	s := &successor{h: h}
-	retainedSuccessor = s
+	// openHistoryBefore allows one owner for this process. Publish its
+	// retained state before performing any preparation I/O.
+	retainedSuccessor = &successor{h: h}
+	s := retainedSuccessor
 	if s.prepare() != nil || s.publish() != nil {
 		h.uncertain = true
 		return h.fail(ErrUnavailable)

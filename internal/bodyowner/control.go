@@ -4,7 +4,6 @@ package bodyowner
 import (
 	"encoding/binary"
 	"io"
-	"os"
 )
 
 const controlFrameSize = 64
@@ -28,15 +27,6 @@ const (
 type controlOutcome struct {
 	Retired, AckWritten, EndpointClosed bool
 	Fault                               controlFault
-}
-
-// A source binding only, with no caller and no inherited-FD authentication.
-// Future sole-launch bootstrap must supply the actual exclusively owned channel.
-func (g *Generation) retireInheritedControl(endpoint *os.File) controlOutcome {
-	if endpoint == nil {
-		return g.retireControl(nil)
-	}
-	return g.retireControl(endpoint)
 }
 
 // retireControl consumes one attempt per actual owner before endpoint I/O. It
