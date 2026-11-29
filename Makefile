@@ -17,7 +17,7 @@ verify: check lint test secrets
 
 .PHONY: contract-check contract-race contract-fuzz
 contract-check: storage-preflight
-	@test -z "$$(.tools/go/bin/gofmt -l internal/requestctx)"
+	@test -z "$$(.tools/go/bin/gofmt -l internal/requestctx internal/pairmodel)"
 	sh tools/run-contract-go.sh vet ./...
 	sh tools/run-contract-go.sh test -count=1 -timeout=60s ./...
 contract-race: storage-preflight
@@ -170,3 +170,9 @@ storage-image-preflight:
 storage-git-check:
 	python3 tools/storage_guard.py staged --repo .
 	python3 tools/storage_guard.py tree --repo .
+
+.PHONY: model-race model-fuzz
+model-race: storage-preflight
+	sh tools/run-contract-go.sh test -race -count=1 -timeout=60s ./internal/pairmodel
+model-fuzz: storage-preflight
+	sh tools/run-contract-go.sh test ./internal/pairmodel -run '^$$' -fuzz '^FuzzModel$$' -fuzztime=3s -parallel=1 -timeout=20s
