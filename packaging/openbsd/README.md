@@ -105,6 +105,11 @@ requires the separately installed package `_haproxy`604:604 identity; it does no
 create or repair it. That retained numeric package expectation needs exact8.0
 package/account/drop/chroot validation.
 
+The commissioner reads the complete selected frontend input set, prepares its
+configuration and initial records, and checks the bundled package account
+before creating product state or the inspector account. It places the prepared
+bytes and rechecks the bundled account after the inspector account is created.
+
 The initializer shares `commission.InitialFiles` with the deterministic payload
 encoder: `inspector.pin`, `pair.snapshot`, `launch.intent`,8192-byte AEGSEC1
 `security.records` and128-byte AEGOWN1 `launch.state`, all root:wheel0600.

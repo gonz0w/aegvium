@@ -104,6 +104,13 @@ func runProduction() error {
 	if err != nil {
 		return errPlacement
 	}
+	frontend, err := prepareFrontend(root, dirs, descriptor, mode, true)
+	if err != nil {
+		return errPlacement
+	}
+	if string(mode) == "bundled\n" && checkFrontendAccount(root) != nil {
+		return errPlacement
+	}
 	// Exclusive creation is a collision check, never a proof of image freshness.
 	// No existing namespace/account is repaired or adopted; partial state remains.
 	for _, name := range []string{"var/db/aegvium", "etc/aegvium"} {
@@ -129,7 +136,7 @@ func runProduction() error {
 			return errPlacement
 		}
 	}
-	if placeFrontendFrom(root, dirs, descriptor, true) != nil {
+	if placePreparedFrontend(root, dirs, descriptor, frontend) != nil {
 		return errPlacement
 	}
 	_, currentManifest, err := packageImages(root)

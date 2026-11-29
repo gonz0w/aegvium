@@ -85,7 +85,13 @@ class OpenBSDPackageTests(unittest.TestCase):
         self.assertIn('const nativeProductionCommissionQualified = false', native)
         self.assertLess(native.index('if !nativeProductionCommissionQualified'), native.index('return runProduction()'))
         self.assertIn('readRoleMaterials(root, dirs, descriptor)', native)
-        self.assertIn('placeFrontendFrom(root, dirs, descriptor, true)', native)
+        prepare = native.index('prepareFrontend(root, dirs, descriptor, mode, true)')
+        account = native.index('checkFrontendAccount(root)', prepare)
+        first_write = native.index('makeDirectory(root, dirs, "var/db/aegvium", 0700)')
+        place = native.index('placePreparedFrontend(root, dirs, descriptor, frontend)')
+        self.assertLess(prepare, account)
+        self.assertLess(account, first_write)
+        self.assertLess(native.index('dedicatedAccount(root)', first_write), place)
         self.assertNotIn('installBytes(root, dirs, "usr/local/libexec', native)
 
     def test_service_source_keeps_pending_stop_and_guarded_restart(self):
