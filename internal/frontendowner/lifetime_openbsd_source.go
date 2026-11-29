@@ -74,6 +74,9 @@ func (h *history) beginLaunchHistory() error {
 	if !h.live() || !h.consumed || !h.frontendLive() || h.child != nil || h.launchCommitted || h.uncertain {
 		return h.fail(ErrUnavailable)
 	}
+	if h.admitRequiredRecords() != nil {
+		return h.fail(ErrUnavailable)
+	}
 	if h.writeLifetime('U', h.record) != nil {
 		h.uncertain = true
 		return h.fail(ErrUnavailable)
@@ -99,6 +102,9 @@ func (h *history) finishLaunchHistory() error {
 		if f != h.lifetime && f != h.historyDir && f != h.lock && !f.closed {
 			return h.fail(ErrUnavailable)
 		}
+	}
+	if h.cleanRequiredRecords() != nil {
+		return h.fail(ErrUnavailable)
 	}
 	if h.writeLifetime('C', h.record) != nil {
 		return h.fail(ErrUnavailable)

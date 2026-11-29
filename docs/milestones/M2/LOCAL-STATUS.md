@@ -104,8 +104,11 @@ queryable status endpoint, remote logger or new actor is supplied.
 This is **best-effort operational diagnostics**, not complete forensic audit.
 Required protected durable enrollment/configuration/policy/generation records
 remain separate. The connected [bounded security-record source](SECURITY-RECORDS.md)
-now covers existing launch and normal-clean transitions, alongside mandatory
-current U/C ownership history. Remaining administrative actions are undelivered. An action
+covers existing inspector launch and normal-clean transitions, alongside mandatory
+current U/C ownership history. The new frontend source connects its own bounded
+required launch/clean records around the existing same-child lifetime; it does
+not turn owner status or diagnostics into audit. Remaining administrative actions
+are undelivered; target validation for this source remains UNRUN. An action
 whose required record cannot commit must refuse; containment/stop/wait must not
 wait for audit I/O. Native durable retention is still an appliance acceptance
 gap. Periodic base-log rotation is not a hard disk ceiling. Exact native buffer,

@@ -108,7 +108,11 @@ encoder: `inspector.pin`, `pair.snapshot`, `launch.intent`,8192-byte AEGSEC1
 Together with the inspector executable those are the **six** payload members.
 The existing opaque role/anchor/AGBACK1 coverage and fixed frontend material/config/
 AGPAIR placement are reused. Bundled mode initializes its own empty consumed/lock
-namespace and160-byte AEGFRN1 C data, with the same protected modes. Those initial
+namespace and160-byte AEGFRN1 C data, with the same protected modes. It also places its own8192-byte
+`var/db/aegvium/frontend/security.records` root:wheel0600, using the same bounded
+empty-segment format anchored to the selected first generation predecessor.
+External mode creates no frontend records, and the six-member inspector payload
+is unchanged. These initial
 bytes grant no fresh custody, runtime admission or replacement authority.
 
 Every created file uses exclusive/no-follow writes, bounded metadata/hash readback,

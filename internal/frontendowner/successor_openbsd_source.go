@@ -245,6 +245,11 @@ func (s *successor) prepare() error {
 	if e != nil || !inspectorClean(s.checkpointRaw, string(old[8:40])) {
 		return s.fail()
 	}
+	auditFacts, auditDigest, auditErr := h.verifyRequiredClean()
+	if auditErr != nil {
+		return s.fail()
+	}
+	s.guards = append(s.guards, successorGuard{parent: h.historyDir, name: "security.records", mode: 0600, limit: requiredRecordBytes, facts: auditFacts, digest: auditDigest})
 	if h.waitLocks {
 		// Both exclusive histories are now trusted clean before the common cutoff.
 		// Only NEW configuration preparation gets its separate existing bound.

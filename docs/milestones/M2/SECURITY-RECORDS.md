@@ -99,3 +99,66 @@ and remaining enrollment/configuration/policy action records. Supervisor loss
 and uncertain history remain blocked; no restart, live disposal or deployment is
 authorized. Reverting this source requires restoring its matching payload and
 placement code together; never reset an installed history to empty.
+
+
+## Frontend required-record source increment (#28)
+
+Pre-body freeze,2026-10-24: the separately adopted frontend owner uses the same
+bounded two4096-byte/30x128-byte segment geometry in its own fixed existing
+writer namespace: `/var/db/aegvium/frontend/security.records`, root:wheel0600,
+regular single-link exact8192 bytes on the supported local FFS profile. Its same
+`writer.lock` EX spans acquisition, launch, actual terminal/close and settlement.
+No additional actor, service, listener, IPC, cgo or general audit interface.
+The inspector's separate file, format and authority remain unchanged.
+
+Frontend segment headers remain AEGSEC1. Its distinct event magic is `AEGFRQ1`
+plus LF; U/C at8; zero9..15; the exact104-byte AGCHECK1 G/full-D/profile tuple at
+16..119; zero120..127. This is actual owned frontend configuration identity,
+not the inspector record's verified-executable pin, serving acceptance, engine
+readiness, TLS credentials, diagnostics or evidence of physical cleanup. Never
+reinterpret inspector AEGREQ1 records as frontend events. Events carry no raw
+address/route, request, body, key, cookie or free-form error. SHA detects data
+corruption, never authenticity, image freshness or rollback.
+
+The pure Go frontend codec is a direct fixed realization of the existing segment
+rules and SHA primitives; it does not wrap the C owner with cgo or create another
+writer. Fresh bundled placement reuses the existing empty-segment initializer
+anchored to the predecessor of the selected nonzero first generation. External
+mode creates no frontend file, and the six-member inspector payload is unchanged.
+No existing image/file is reset, adopted, repaired, truncated, renamed or unlinked.
+
+Before beginLaunchHistory writes its existing U, the actual owner validates the
+complete prior record file against its current clean interlock/tuple, retains an
+exact snapshot and inode, reserves two slots, then appends/durably commits the U
+intent with direct once-Pwrite/fsync/readback/identity checks and known once-close.
+Only then may interlock U and child construction proceed. A pre-birth error is
+fail closed; incomplete intent/commit/close retains uncertainty and cannot retry.
+An unpaired U never becomes a new admitted current generation.
+
+After the same original child is actually waited (or private ordering proves
+no birth), the frontend/control and all nonstorage handles must be closed. Only
+inside that existing finish boundary may the owner reopen its same known inode,
+compare every byte with the retained U snapshot, append/durably commit C, rotate
+only the oldest sealed segment if the new C fills its segment, and then write
+interlock C. Every separate segment commit must succeed before the next write.
+Record C describes the physical boundary, not success of later interlock-C write
+or the shutdown target. Record I/O is absent from active Stop/escalation/wait.
+Late physical cleanup remains possible without a new grace period; failed timing
+never becomes a timing pass. Malformed/partial/missing/full history, drift,
+short/error/sync/readback/close failure or sequence wrap blocks normal settlement.
+The actual locks/handles and historical evidence remain retained on uncertainty.
+
+Normal successor preparation must read/validate the same clean frontend records
+under its existing writer EX before touching configuration. This is an additional
+necessary data consistency check, never proof of original-child cleanup from
+parsed C, a free lock or absent endpoint. Native continuous provenance remains
+mandatory and unqualified. It writes no audit event or record during preparation.
+
+Explicit source cost: one additional transient frontend-owned file descriptor,
+one retained8192-byte snapshot, one bounded8192-byte full-file readback scratch
+and a4096-byte segment readback. The bundled fixed-file data bound grows8192
+bytes; no inspector storage bound or runtime/profile admission is inferred.
+OpenBSD storage/crash/full-disk/namespace/FD/kernel/RAM/shutdown and complete
+install/start/protect/restart acceptance remain UNRUN. Operational gates remain
+false. This closes only frontend launch/clean records, not #25's later policy,
+enrollment or administrative action journal, forensic completeness or health.

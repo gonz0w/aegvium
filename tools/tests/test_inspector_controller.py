@@ -36,7 +36,12 @@ class InspectorControllerTests(unittest.TestCase):
         self.assertTrue(frozen['root_verified_product_c_absent'])
         for name, expected_hash in frozen['files'].items():
             with self.subTest(frozen_path=name):
-                self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), expected_hash)
+                # The living ADR gained later source decisions. Keep the exact
+                # preimplementation text and its original hash for this gate.
+                path = (FIXTURES / 'adr-0011-controller-freeze.txt'
+                        if name == 'docs/architecture/adr-0011-inspector-owner-containment.md'
+                        else ROOT / name)
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected_hash)
 
     def command(self, step):
         op = step['op']

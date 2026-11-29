@@ -53,3 +53,23 @@ func TestFreshRecordSegmentsAndPlacementEquality(t *testing.T) {
 		}
 	}
 }
+
+// This is offline staging data equality, not target freshness/record admission.
+// Authored during the OpenBSD-only source phase; execution remains UNRUN.
+func TestBundledFrontendRecordsReuseExactAnchoredInitializer(t *testing.T) {
+	for _, tc := range states {
+		d := frontendDescriptor(t)
+		copy(d[8:40], tc.generation)
+		records, err := FrontendInitialRecords(d)
+		if err != nil || !bytes.Equal(records[:], recordFixture(t, tc.generation)) {
+			t.Fatal("frontend initial segments diverge from fixed existing literal")
+		}
+	}
+	old, _, _ := fixture(t)
+	if _, err := FrontendInitialRecords(old); err == nil {
+		t.Fatal("CONTROL-only external profile acquired frontend records")
+	}
+	if _, err := FrontendInitialRecords(nil); err == nil {
+		t.Fatal("missing descriptor acquired records")
+	}
+}

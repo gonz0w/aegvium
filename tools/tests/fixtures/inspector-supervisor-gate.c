@@ -10,6 +10,7 @@ static int fixture_poll(struct pollfd *p,nfds_t n,int t) { (void)p;(void)n;(void
 #define sigemptyset fixture_sigemptyset
 #define sigaction(...) fixture_sigaction(__VA_ARGS__)
 #define poll fixture_poll
+#define AEG_SERVICE_FIXTURE
 #define main fixture_supervisor_main
 #include "../../../cmd/aegvium-supervisor/main.c"
 #undef main
@@ -17,6 +18,12 @@ static int fixture_poll(struct pollfd *p,nfds_t n,int t) { (void)p;(void)n;(void
 #undef sigaction
 #undef poll
 #include <stdio.h>
+int aeg_service_prepare(void) { effects++; return -1; }
+int aeg_service_poll(enum aeg_service_phase phase, bool *stop) {
+    (void)phase; (void)stop; effects++; return -1;
+}
+int aeg_service_close(void) { effects++; return -1; }
+int64_t aeg_service_stop_origin(void) { effects++; return -1; }
 int aeg_launch_storage_prepare(void) {effects++;return AEG_STORAGE_STATE;}
 struct aeg_owner_view aeg_owner_get_view(void) {struct aeg_owner_view v={0};effects++;return v;}
 int aeg_native_spawn_source(void) {effects++;return AEG_NATIVE_STATE;}

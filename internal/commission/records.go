@@ -4,6 +4,8 @@ package commission
 import (
 	"bytes"
 	"crypto/sha256"
+
+	"github.com/gonz0w/aegvium/internal/pairmodel"
 )
 
 // Empty, fixed security-record segments for fresh offline staging only. The
@@ -27,4 +29,23 @@ func InitialRecordsMatch(generation, records []byte) bool {
 	state, err := initialState(generation)
 	want := initialRecords(state)
 	return err == nil && bytes.Equal(records, want[:])
+}
+
+// FrontendInitialRecords is fixed empty-segment DATA for the already owning
+// fresh bundled-image placer. It cannot reset/adopt a file or issue freshness,
+// current generation, record-commit or physical-cleanup authority.
+func FrontendInitialRecords(descriptor []byte) ([8192]byte, error) {
+	d, err := pairmodel.Parse(descriptor)
+	if err != nil {
+		return [8192]byte{}, ErrPayload
+	}
+	projection, err := d.Projection()
+	if err != nil || projection.Profile != "M2-H1/3" {
+		return [8192]byte{}, ErrPayload
+	}
+	state, err := initialState(d.Bytes()[8:40])
+	if err != nil {
+		return [8192]byte{}, err
+	}
+	return initialRecords(state), nil
 }

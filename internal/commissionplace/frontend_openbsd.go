@@ -134,7 +134,12 @@ func placeFrontendFrom(root *os.Root, dirs map[string]*os.File, descriptor []byt
 		return errPlacement
 	}
 	initial := frontendowner.InitialHistorySource()
+	records, err := commission.FrontendInitialRecords(descriptor)
+	if err != nil {
+		return errPlacement
+	}
 	if installBytes(root, dirs, "var/db/aegvium/frontend/writer.lock", nil, 0600, 0) != nil ||
+		installBytes(root, dirs, "var/db/aegvium/frontend/security.records", records[:], 0600, 0) != nil ||
 		installBytes(root, dirs, "var/db/aegvium/frontend/launch.state", initial[:], 0600, 0) != nil {
 		return errPlacement
 	}

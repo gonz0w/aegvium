@@ -60,6 +60,10 @@ type history struct {
 	stateRecord                                    [104]byte
 	initialState, launchCommitted                  bool
 	beginAttempted, cleanAttempted                 bool
+	requiredRecords                                *frontendRequiredRecords
+	requiredFacts, requiredDirFacts                fileFacts
+	requiredAttempted, requiredAdmitted            bool
+	requiredCleanAttempted                         bool
 }
 
 // Retention is intentional even on error: no finalizer, later constructor or
