@@ -29,7 +29,7 @@ func PackagePrincipalData(master, group string) bool {
 		}
 		if p[0] == "_haproxy" {
 			found++
-			if p[1] != "*" || p[2] != "604" || p[3] != "604" || p[8] != "/var/empty" || p[9] != "/sbin/nologin" {
+			if p[1] != "*" || p[2] != "604" || p[3] != "604" || p[8] != "/var/haproxy" || p[9] != "/sbin/nologin" {
 				return false
 			}
 		} else if uid == 604 || gid == 604 {

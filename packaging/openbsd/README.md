@@ -115,7 +115,9 @@ Only new `/var/db/aegvium`0700 and `/etc/aegvium`0755 may be created. Existing
 state refuses; there is no reset, repair, import or recovery mode. The same
 existing fixed `useradd` operation creates only the unique disabled-login
 `_aegvium` principal and verifies its target account databases. Bundled mode
-requires the separately installed package `_haproxy`604:604 identity; it does not
+requires the separately installed package `_haproxy`604:604 identity with home
+`/var/haproxy` and shell `/sbin/nologin`. The frontend configuration uses
+`/var/empty` as its chroot; it does not
 create or repair it. That retained numeric package expectation needs exact8.0
 package/account/drop/chroot validation.
 
