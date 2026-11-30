@@ -108,7 +108,8 @@ root:wheel0700. Its complete inventory is:
 There is no `expected`, payload archive, compiler source or image supplied to the
 production entry. Package images are bounded/read twice/current-metadata checked
 and matched to the independently authenticated package manifest before and after
-placement. Shared executables are never replaced by commissioning. A package hash
+placement. Each executable is hashed twice using a 32 KiB buffer so the installer
+can verify large files within its data limit. Shared executables are never replaced by commissioning. A package hash
 check does not qualify loader, update custody or native runtime behavior.
 
 Only new `/var/db/aegvium`0700 and `/etc/aegvium`0755 may be created. Existing

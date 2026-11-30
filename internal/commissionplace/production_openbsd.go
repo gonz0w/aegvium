@@ -24,12 +24,39 @@ func packageImages(root *os.Root) ([]commission.PackageImage, []byte, error) {
 		return nil, nil, errPlacement
 	}
 	for _, image := range images {
-		data, err := sourceBytes(root, "usr/local/libexec/aegvium/"+image.Name, image.Size, 0555)
-		if err != nil || int64(len(data)) != image.Size || sha256.Sum256(data) != image.Digest {
+		if verifyPackageImage(root, image) != nil {
 			return nil, nil, errPlacement
 		}
 	}
 	return images, raw, nil
+}
+
+// The installer kernel can have a small data limit. Re-read each executable
+// from its held file without retaining the executable in the Go heap.
+func verifyPackageImage(root *os.Root, image commission.PackageImage) error {
+	name := "usr/local/libexec/aegvium/" + image.Name
+	f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return errPlacement
+	}
+	original, err := f.Stat()
+	current := func() bool {
+		held, e1 := f.Stat()
+		named, e2 := root.Lstat(name)
+		return e1 == nil && e2 == nil && placedFile(held, 0555, image.Size, 0) &&
+			os.SameFile(original, held) && os.SameFile(held, named)
+	}
+	valid := err == nil && current()
+	buffer := make([]byte, 32*1024)
+	for pass := 0; valid && pass < 2; pass++ {
+		h := sha256.New()
+		n, readErr := io.CopyBuffer(h, io.NewSectionReader(f, 0, image.Size+1), buffer)
+		valid = readErr == nil && n == image.Size && bytes.Equal(h.Sum(nil), image.Digest[:]) && current()
+	}
+	if f.Close() != nil || !valid {
+		return errPlacement
+	}
+	return nil
 }
 
 // Runs only inside the actual never-started target under Boot's continuous
