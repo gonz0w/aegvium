@@ -51,6 +51,7 @@ def bundled_site(packages, expected, *, consumer_key, commission_sha256, instanc
     """
     from tools.stock_site import site_set
 
+    instance = dict(instance)
     bundled_inputs(instance)
     if consumer_key is None:
         raise ValueError("consumer package trust required")
