@@ -165,9 +165,10 @@ func dedicatedAccount(root *os.Root) (int, error) {
 	for _, file := range []struct {
 		name string
 		mode os.FileMode
+		gid  int
 	}{
-		{"etc/master.passwd", 0600}, {"etc/passwd", 0644}, {"etc/group", 0644},
-		{"etc/pwd.db", 0644}, {"etc/spwd.db", 0600},
+		{"etc/master.passwd", 0600, 0}, {"etc/passwd", 0644, 0}, {"etc/group", 0644, 0},
+		{"etc/pwd.db", 0644, 0}, {"etc/spwd.db", 0640, 65}, // OpenBSD 8.0 root:_shadow.
 	} {
 		f, e := root.OpenFile(file.name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 		if e != nil {
@@ -177,7 +178,7 @@ func dedicatedAccount(root *os.Root) (int, error) {
 		info, e := f.Stat()
 		named, e2 := root.Lstat(file.name)
 		if e != nil || e2 != nil || info.Size() < 1 || info.Size() > 4194304 || !os.SameFile(info, named) ||
-			!metadata(f, file.mode, info.Size()) || f.Sync() != nil || f.Close() != nil {
+			!placedFile(info, file.mode, info.Size(), file.gid) || f.Sync() != nil || f.Close() != nil {
 			return 0, errPlacement
 		}
 	}
