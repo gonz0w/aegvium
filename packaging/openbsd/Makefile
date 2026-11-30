@@ -6,9 +6,15 @@ ROOT= ${.CURDIR}/../..
 WORK= ${.CURDIR}/.source-package
 STAGE= ${WORK}/root
 GO_BUILD_ENV= env PATH=/usr/local/bin:/usr/bin:/bin GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOENV=off GOWORK=off GOVCS=off GOFLAGS='' GOOS=openbsd GOARCH=$$(uname -m) CGO_ENABLED=0 GOMAXPROCS=2
+COMMISSION_BUILD_ENV= ${GO_BUILD_ENV}
+BASE_LIBS= c
+.if ${MACHINE_ARCH} == "amd64"
+COMMISSION_BUILD_ENV= ${GO_BUILD_ENV:S/CGO_ENABLED=0/CGO_ENABLED=1/}
+BASE_LIBS+= pthread
+.endif
 
 all:
-	@echo 'Unqualified source package; commissioning and runtime entries remain closed.' >&2
+	@echo 'Use source-package on the native builder.' >&2
 	@exit 77
 
 # No fetch, install, signing, service, credential, target-image or cleanup target.
@@ -21,13 +27,13 @@ source-package:
 	@pkg_info -e '${HAPROXY_PACKAGE}' >/dev/null || { echo 'Install the pinned HAProxy package before building Aegvium.' >&2; exit 1; }
 	@test ! -e '${WORK}'
 	@umask 077; mkdir '${WORK}'
-	@set -eu; set -- /usr/lib/libc.so.*; { [ "$$#" -eq 1 ] && [ -f "$$1" ] && [ ! -L "$$1" ]; } || exit 77; version=$${1##*/libc.so.}; major=$${version%%.*}; minor=$${version#*.}; { [ -n "$$major" ] && [ -n "$$minor" ] && [ "$$major" != "$$version" ]; } || exit 77; case "$$major$$minor" in *[!0-9]* ) exit 77 ;; esac; printf 'c.%s.%s\n' "$$major" "$$minor" > '${WORK}/libc.wantlib'
+	@set -eu; for lib in ${BASE_LIBS}; do set -- /usr/lib/lib$${lib}.so.*; { [ "$$#" -eq 1 ] && [ -f "$$1" ] && [ ! -L "$$1" ]; } || exit 77; version=$${1##*.so.}; major=$${version%%.*}; minor=$${version#*.}; { [ -n "$$major" ] && [ -n "$$minor" ] && [ "$$major" != "$$version" ]; } || exit 77; case "$$major$$minor" in *[!0-9]* ) exit 77 ;; esac; printf '%s.%s.%s\n' "$$lib" "$$major" "$$minor" > '${WORK}/'$$lib.wantlib; done
 	install -d -m 0755 '${STAGE}/usr/local/libexec/aegvium' '${STAGE}/usr/local/share/aegvium' '${STAGE}/usr/local/share/doc/aegvium'
 	${GO_BUILD_ENV} go env GOROOT > '${WORK}/build.goroot'
 	${GO_BUILD_ENV} go env GOMODCACHE > '${WORK}/build.modcache'
 	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags 'aegvium_transport_source,aegvium_engine_source,no_fs_access' -o '${STAGE}/usr/local/libexec/aegvium/inspector' ./cmd/aegvium-inspector
 	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags aegvium_frontend_source -o '${STAGE}/usr/local/libexec/aegvium/frontend-owner' ./cmd/aegvium-frontend-owner
-	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags aegvium_commission_source -o '${STAGE}/usr/local/libexec/aegvium/commission' ./cmd/aegvium-commission
+	cd '${ROOT}' && ${COMMISSION_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags aegvium_commission_source -o '${STAGE}/usr/local/libexec/aegvium/commission' ./cmd/aegvium-commission
 	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags aegvium_service_source -o '${STAGE}/usr/local/libexec/aegvium/service' ./cmd/aegvium-service
 	cd '${ROOT}' && cc -std=c11 -Wall -Wextra -Werror -pedantic -DAEG_INSPECTOR_SOURCE -Iinternal/inspectorowner cmd/aegvium-supervisor/main.c internal/inspectorowner/controller.c internal/inspectorowner/control_frame.c internal/inspectorowner/launch_storage.c internal/inspectorowner/storage_openbsd.c internal/inspectorowner/native_construction.c internal/inspectorowner/native_openbsd.c internal/inspectorowner/launch_source_openbsd.c internal/inspectorowner/service_control.c -o '${STAGE}/usr/local/libexec/aegvium/supervisor'
 	chmod 0555 '${STAGE}/usr/local/libexec/aegvium/inspector' '${STAGE}/usr/local/libexec/aegvium/supervisor' '${STAGE}/usr/local/libexec/aegvium/frontend-owner' '${STAGE}/usr/local/libexec/aegvium/commission' '${STAGE}/usr/local/libexec/aegvium/service'
@@ -77,4 +83,5 @@ source-package:
 	install -d -m 0755 '${STAGE}/etc/rc.d'
 	install -m 0555 aegvium.rc '${STAGE}/etc/rc.d/aegvium'
 	# Separate native stock/product signature and exact recursive closure acceptance remain mandatory.
-	pkg_create -A "$$(uname -m)" -B '${STAGE}' -p /usr/local -d DESCR -f PLIST -P 'net/haproxy:=:${HAPROXY_PACKAGE}' -W "$$(cat '${WORK}/libc.wantlib')" -D COMMENT='Standalone WAF source candidate' -D FULLPKGPATH=local/aegvium -D PORTSDIR=/usr/ports '${WORK}/${PACKAGE}.tgz'
+	set -eu; set --; for lib in ${BASE_LIBS}; do set -- "$$@" -W "$$(cat '${WORK}/'$$lib.wantlib)"; done; \
+		pkg_create -A "$$(uname -m)" -B '${STAGE}' -p /usr/local -d DESCR -f PLIST -P 'net/haproxy:=:${HAPROXY_PACKAGE}' "$$@" -D COMMENT='Standalone WAF source candidate' -D FULLPKGPATH=local/aegvium -D PORTSDIR=/usr/ports '${WORK}/${PACKAGE}.tgz'

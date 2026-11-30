@@ -58,7 +58,7 @@ class OpenBSDPackageTests(unittest.TestCase):
         self.assertFalse(any(line.startswith(('@exec', '@unexec', '@newuser', '@newgroup')) for line in lines))
         self.assertFalse(any('/etc/' in line or '/var/db/' in line for line in files))
 
-    def test_closed_commission_and_offline_native_recipe(self):
+    def test_grant_bound_commission_and_offline_native_recipe(self):
         recipe = (ROOT / 'packaging/openbsd/Makefile').read_text()
         for required in ('GOTOOLCHAIN=local', 'GOPROXY=off', 'GOSUMDB=off',
                          'GOFLAGS=\'\'', '-mod=readonly', 'test "$$(uname -r)" = 8.0',
@@ -82,8 +82,15 @@ class OpenBSDPackageTests(unittest.TestCase):
         self.assertIn('len(os.Args) != 1', entry)
         self.assertIn('commissionplace.RunProduction()', entry)
         native = (ROOT / 'internal/commissionplace/production_openbsd.go').read_text()
-        self.assertIn('const nativeProductionCommissionQualified = false', native)
-        self.assertLess(native.index('if !nativeProductionCommissionQualified'), native.index('return runProduction()'))
+        self.assertIn("${COMMISSION_BUILD_ENV} go build", recipe)
+        acquire = native.index("grant, err := acquireInstallerGrant()")
+        bind = native.index("syscall.Fchdir(grant.target)", acquire)
+        root = native.index('os.OpenRoot(".")', bind)
+        place_inputs = native.index("placeProduction(root, grant)", root)
+        close = native.index("root.Close()", place_inputs)
+        self.assertLess(close, native.index("return grant.complete()", close))
+        self.assertNotIn('os.OpenRoot("/")', native)
+        self.assertIn("if !grant.current() || makeDirectory(", native)
         self.assertIn('readRoleMaterials(root, dirs, descriptor)', native)
         prepare = native.index('prepareFrontend(root, dirs, descriptor, mode, true)')
         account = native.index('checkFrontendAccount(root)', prepare)

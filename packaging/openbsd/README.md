@@ -2,9 +2,7 @@
 
 Partial source delivery for [#23](https://github.com/gonz0w/aegvium/issues/23),
 [#31](https://github.com/gonz0w/aegvium/issues/31) and
-[#32](https://github.com/gonz0w/aegvium/issues/32). No native package tool, installer,
-commissioning entry, credential or service has been executed. All qualification
-gates remain false. This does not make Draft126 an accepted appliance.
+[#32](https://github.com/gonz0w/aegvium/issues/32). BootWeave supplies the installer. Aegvium tracks installed commissioning and service lifecycle evidence in [#33](https://github.com/gonz0w/aegvium/issues/33).
 
 ## Package recipe
 
@@ -15,7 +13,7 @@ source/tool/module inputs. Install the authenticated `haproxy-3.2.25` package
 first so `pkg_create` can resolve its exact dependency from the local package
 database. The recipe checks this before creating output. Module fetching and toolchain downloads are off.
 It builds the existing real I, C supervisor S, frontend owner, commissioning and fixed service-client
-source entries; their operational gates are retained. The Go source and C units
+source entries. The amd64 commissioner uses cgo for OpenBSD’s socket peer credentials. The Go source and C units
 are the same runtime code, not package-specific refusal replacements.
 
 The source archive is `.source-package/aegvium-0.0.0.tgz`. The native
@@ -48,20 +46,36 @@ Go's CGO-off flag does **not** prove a static OpenBSD image. Base libc, the dyna
 loader, the C supervisor and actual HAProxy dependencies/SONAMEs still require
 native dependency inspection and pkg_create/pkg_add metadata acceptance. The recipe requires exactly one regular, nonsymlink `/usr/lib/libc.so.*` in
 the guarded native8.0 build environment, derives its actual `c.major.minor`,
-and passes that quoted resolved spec to `pkg_create -W`. Missing/ambiguous or
+and passes that quoted resolved spec to `pkg_create -W`. On amd64 it also resolves
+base libpthread for the cgo commissioner. Missing/ambiguous or
 nondecimal names refuse; no version is guessed. This base-libc declaration is
 not complete staged-binary dependency/loader/SONAME closure evidence. Stock release/package trust
 and product package trust must be bound separately; measured hashes are equality
-only. There is no signed/built product tgz or installed allocation evidence yet.
+only. The disposable handoff requires a separately signed package for its exact architecture.
 
 ## Fixed production commissioning ABI
 
 The product entry is **`/usr/local/libexec/aegvium/commission` with no arguments**,
-invoked inside the offline target by its actual qualified installer owner. No target-root
-selector, imported FD, receipt, callback, shell command or enable flag is accepted.
-`nativeProductionCommissionQualified=false` refuses77 before files, accounts,
-credentials, processes or output. Source builds typecheck the actual connected
-body without enabling it. No environment override changes that gate.
+invoked by BootWeave’s authenticated package entry inside the target. The
+OpenBSD 8.0 amd64 installer supplies a private Unix stream on descriptor 7.
+The commissioner checks the installer kernel and root peer, requests the held
+target with `G`, and receives a single directory descriptor with `T`. It verifies
+that directory is the chroot on a local writable FFS with asynchronous mounts disabled, then
+opens its placement root from that descriptor. The peer and target are checked
+again before writing and after readback. Once placement and directory closes
+succeed, the consumer sends `C` and requires BootWeave’s `C` reply within 30
+seconds. A missing grant or acknowledgement exits 77. Standalone, arm64 and
+cgo-disabled builds cannot acquire this installer grant.
+
+On the trusted build host, `bootweave_profile.bundled_site` composes the private
+site set using the merged BootWeave `tools.stock_site` module. Supply the exact
+signed Aegvium package, the authenticated stock dependency archives and their
+expected hashes, the pinned consumer public key tuple, the digest of the
+packaged commissioning executable, and the instance file bytes listed below.
+The profile selects `package-entry-v1` with an empty argument list and adds
+root-owned 0700 directories and 0400 files under `aegvium.install`. The returned
+archive contains per-instance TLS keys. Keep it on private per-instance media,
+sign its digest in the companion manifest, and keep the archive out of logs.
 
 The actual installer must continuously own **one fresh, never-started target** for
 the bundled standalone appliance. Frontend and inspector share that image with
@@ -208,4 +222,4 @@ both trusted clean histories before the conservative common shutdown cutoff,
 then performs separately bounded configuration preparation. It never infers
 physical cleanup from a stop reply, absent socket or parsed C alone. See
 [shared stop source and native gaps](../../docs/milestones/M2/NORMAL-CLEAN-SETTLEMENT.md#shared-stop-and-rc-restart-source).
-All source/default native gates remain false; this package has not run a service.
+Service control, inspector launch and frontend launch retain their qualification gates.

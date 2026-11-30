@@ -14,18 +14,6 @@ import (
 	"github.com/gonz0w/aegvium/internal/commission"
 )
 
-// Neither argv, environment, staging bytes nor a supplied receipt enables this
-// gate. Boot's actual fresh-target custody and exact8.0 native acceptance remain
-// required. This initializer is not a fresh-image or authority constructor.
-const nativeProductionCommissionQualified = false
-
-func RunProduction() error {
-	if !nativeProductionCommissionQualified {
-		return errPlacement
-	}
-	return runProduction()
-}
-
 func packageImages(root *os.Root) ([]commission.PackageImage, []byte, error) {
 	raw, err := sourceBytes(root, "usr/local/share/aegvium/package.images", 320, 0444)
 	if err != nil {
@@ -47,18 +35,37 @@ func packageImages(root *os.Root) ([]commission.PackageImage, []byte, error) {
 // Runs only inside the actual never-started target under Boot's continuous
 // exclusive lifetime. Root and file equality cannot establish that prerequisite.
 // No root selector, callback, archive operation, raw command or reset is exposed.
-func runProduction() error {
+func RunProduction() (result error) {
 	if attempted {
 		return errPlacement
 	}
 	attempted = true
-	if os.Getuid() != 0 || os.Geteuid() != 0 || os.Getgid() != 0 || os.Getegid() != 0 {
-		return errPlacement
-	}
-	root, err := os.OpenRoot("/")
+	grant, err := acquireInstallerGrant()
 	if err != nil {
 		return errPlacement
 	}
+	defer grant.closeTarget()
+	defer func() {
+		if syscall.Close(installerChannel) != nil {
+			result = errPlacement
+		}
+	}()
+	if syscall.Fchdir(grant.target) != nil {
+		return errPlacement
+	}
+	root, err := os.OpenRoot(".")
+	if err != nil {
+		return errPlacement
+	}
+	err = placeProduction(root, grant)
+	closeErr := root.Close()
+	if err != nil || closeErr != nil {
+		return errPlacement
+	}
+	return grant.complete()
+}
+
+func placeProduction(root *os.Root, grant *installerGrant) error {
 	dirs := map[string]*os.File{}
 	for _, name := range []string{"var", "var/db", "usr", "usr/local", "usr/local/libexec", "usr/local/libexec/aegvium", "usr/local/share", "usr/local/share/aegvium", "etc", "aegvium.install"} {
 		f, e := root.OpenFile(name, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0)
@@ -118,7 +125,7 @@ func runProduction() error {
 			return errPlacement
 		}
 	}
-	if makeDirectory(root, dirs, "var/db/aegvium", 0700) != nil {
+	if !grant.current() || makeDirectory(root, dirs, "var/db/aegvium", 0700) != nil {
 		return errPlacement
 	}
 	for _, file := range initial {
@@ -147,9 +154,6 @@ func runProduction() error {
 		if dirs[name].Sync() != nil || dirs[name].Close() != nil {
 			return errPlacement
 		}
-	}
-	if root.Close() != nil {
-		return errPlacement
 	}
 	// Observed placement only. Not readiness, fresh custody, cleanup of the
 	// command's own process/descendants, service enablement or serving authority.
