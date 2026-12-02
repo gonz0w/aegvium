@@ -9,7 +9,8 @@
 static struct {
     bool attempted, terminal, no_child, lost, prepared, start_failed;
     bool closed, settlement_attempted;
-    int terminal_kind;
+    enum aeg_owner_terminal terminal_kind;
+    bool exited_zero;
     pid_t child;
     size_t start_at, ack_at;
     unsigned char start[112], ack[64];
@@ -77,21 +78,31 @@ failed:
     return AEG_NATIVE_UNCERTAIN;
 }
 
-int aeg_native_wait_source(void) {
-    int kind=0; pid_t observed;
+static int observe_child(bool *interrupted) {
+    int kind=AEG_CHILD_NONE;
+    pid_t observed;
     if (source_launch.child<=0 || source_launch.terminal || source_launch.lost)
         return AEG_NATIVE_STATE;
     observed=aeg_start_wait(source_launch.child,&kind);
-    if (observed==0 || (observed<0 && errno==EINTR)) return AEG_NATIVE_PENDING;
-    if (observed!=source_launch.child || kind<1 || kind>3) {
+    if (observed==0) return AEG_NATIVE_PENDING;
+    if (observed<0 && errno==EINTR) {
+        if (interrupted!=NULL) *interrupted=true;
+        return AEG_NATIVE_PENDING;
+    }
+    if (observed!=source_launch.child || kind<AEG_CHILD_EXIT_ZERO || kind>AEG_CHILD_EXIT_NONZERO) {
         source_launch.lost=true;
         (void)source_event(AEG_WAIT_LOST);
         return AEG_NATIVE_UNCERTAIN; /* Never signal after wait identity loss. */
     }
-    if (kind==3) return source_event(AEG_WAIT_STOPPED);
+    if (kind==AEG_CHILD_STOPPED) return source_event(AEG_WAIT_STOPPED);
     source_launch.terminal=true;
-    source_launch.terminal_kind=kind;
-    return source_event(kind==1 ? AEG_WAIT_NORMAL : AEG_WAIT_SIGNAL);
+    source_launch.exited_zero=kind==AEG_CHILD_EXIT_ZERO;
+    source_launch.terminal_kind=kind==AEG_CHILD_SIGNALED ? AEG_SIGNAL_EXIT : AEG_NORMAL_EXIT;
+    return source_event(kind==AEG_CHILD_SIGNALED ? AEG_WAIT_SIGNAL : AEG_WAIT_NORMAL);
+}
+
+int aeg_native_wait_source(void) {
+    return observe_child(NULL);
 }
 
 int aeg_native_stop_epoch_source(int64_t origin) {
@@ -103,16 +114,24 @@ int aeg_native_stop_epoch_source(int64_t origin) {
 
 int aeg_native_stop_source(void) {
     unsigned char frame[64]; int64_t now;
+    bool interrupted=false;
+    int observed;
     if (source_launch.child<=0 || source_launch.terminal || source_launch.lost)
         return AEG_NATIVE_STATE;
-    if (source_event(AEG_STOP)!=AEG_NATIVE_OK || aeg_start_clock(&now)!=0)
-        return AEG_NATIVE_UNCERTAIN;
+    if (source_event(AEG_STOP)!=AEG_NATIVE_OK) return AEG_NATIVE_UNCERTAIN;
+    /* Observe the original child before attributing its exit to this stop. */
+    observed=observe_child(&interrupted);
+    if (observed!=AEG_NATIVE_OK && observed!=AEG_NATIVE_PENDING) return observed;
+    if (source_launch.terminal) return AEG_NATIVE_STATE;
+    if (aeg_start_clock(&now)!=0) return AEG_NATIVE_UNCERTAIN;
     if (aeg_owner_take_stop_frame(now,frame)!=AEG_OK) return AEG_NATIVE_STATE;
     if (aeg_os_bootstrap_send(construction.fd[construction.parent],frame,64)!=64) {
         (void)source_event(AEG_CONTROL_FAULT);
         return AEG_NATIVE_UNCERTAIN;
     }
-    return AEG_NATIVE_OK;
+    /* An interrupted pre-stop wait cannot establish ordering. Still notify
+     * the child, then report uncertainty to the supervisor. */
+    return interrupted ? AEG_NATIVE_UNCERTAIN : AEG_NATIVE_OK;
 }
 
 int aeg_native_tick_source(void) {
@@ -123,7 +142,8 @@ int aeg_native_tick_source(void) {
         waited=aeg_native_wait_source();
         if (waited!=AEG_NATIVE_OK && waited!=AEG_NATIVE_PENDING) return waited;
     }
-    if (source_launch.terminal) return AEG_NATIVE_OK; /* FD closure still separate. */
+    if (source_launch.terminal)
+        return source_launch.exited_zero ? AEG_NATIVE_OK : AEG_NATIVE_OS;
     (void)source_event(AEG_TICK); /* Clock failure must not block owned escalation. */
     owner=aeg_owner_get_view();
     if (owner.stopped && owner.stop_claimed && !owner.retired_ack && !owner.kill_claimed &&
@@ -177,7 +197,7 @@ int aeg_native_settle_source(void) {
         source_launch.terminal==source_launch.no_child)
         return AEG_NATIVE_STATE;
     if(source_launch.terminal && (source_launch.child<=0 ||
-        (source_launch.terminal_kind!=1 && source_launch.terminal_kind!=2)))
+        (source_launch.terminal_kind!=AEG_NORMAL_EXIT && source_launch.terminal_kind!=AEG_SIGNAL_EXIT)))
         return AEG_NATIVE_STATE;
     if(source_launch.no_child && source_launch.child!=0) return AEG_NATIVE_STATE;
     for(i=0;i<NATIVE_SLOTS;i++) if(construction.fd[i]>=0) return AEG_NATIVE_STATE;
@@ -186,7 +206,7 @@ int aeg_native_settle_source(void) {
         owner.identity_fault || !owner.protocol_closed ||
         memcmp(owner.generation,construction.expected_start+8,32)!=0 ||
         owner.terminal!=(source_launch.no_child ? AEG_NO_CHILD_PROVED :
-            source_launch.terminal_kind==1 ? AEG_NORMAL_EXIT : AEG_SIGNAL_EXIT))
+            source_launch.terminal_kind))
         return AEG_NATIVE_STATE;
     /* Clock/target/control faults remain unchanged. This records only qualified
      * physical cleanup, never timing success or service readiness. */

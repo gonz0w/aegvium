@@ -63,6 +63,21 @@ class InspectorLaunchSourceTests(unittest.TestCase):
                 self.assertEqual(row['ack'], int(name in ('normal', 'fragments', 'close-error', 'missing', 'denied')))
                 self.assertEqual(row['stop_sends'], 0 if name == 'bad-start' else 1)
 
+    def test_stop_reports_child_outcome_and_still_reclaims(self):
+        # stop result, frame sends, tick result, physical terminal kind
+        cases = {
+            'exit-zero': (0, 1, 0, 2),
+            'exit-nonzero': (0, 1, 3, 2),
+            'signal-exit': (0, 1, 3, 3),
+            'already-exited': (2, 0, 0, 2),
+            'interrupted-stop': (4, 1, 0, 2),
+        }
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                row = self.run_mode(name)
+                self.assertEqual(tuple(row[k] for k in ('stop', 'stop_sends', 'tick', 'terminal')), expected)
+                self.assertEqual((row['close'], row['known'], row['held'], row['kills']), (0, 0, 0, 0))
+
     def test_no_child_clock_fault_identity_loss_and_child_exit(self):
         row = self.run_mode('fork-error')
         self.assertEqual((row['spawn'],row['close'],row['terminal'],row['held'],row['kills']), (3,0,1,0,0))

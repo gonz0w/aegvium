@@ -66,6 +66,7 @@ ssize_t aeg_start_read(int fd,unsigned char *p,size_t n) {
 }
 pid_t aeg_start_wait(pid_t pid,int *kind) {
     waits++;if(pid!=321) bad++;*kind=wait_kind;
+    if(strcmp(mode,"source-interrupted-stop")==0 && waits==1) {errno=EINTR;return -1;}
     if(strcmp(mode,"source-lost")==0) {errno=ECHILD;return -1;}
     if(strcmp(mode,"source-wrong-pid")==0) return 999;
     return wait_kind ? 321 : 0;
@@ -96,6 +97,18 @@ int AEG_LAUNCH_FIXTURE_MAIN(int argc,char **argv) {
     }
     for(i=0;i<20;i++) {started=aeg_native_prepared_source();if(started!=AEG_NATIVE_PENDING) break;}
     starting=false;read_at=0;
+    if(strcmp(mode,"source-already-exited")==0) wait_kind=AEG_CHILD_EXIT_ZERO;
+    if(strcmp(mode,"source-already-exited")==0 || strcmp(mode,"source-interrupted-stop")==0 ||
+        strcmp(mode,"source-exit-zero")==0 || strcmp(mode,"source-exit-nonzero")==0 ||
+        strcmp(mode,"source-signal-exit")==0) {
+        stopped=aeg_native_stop_source();
+        wait_kind=AEG_CHILD_EXIT_ZERO;
+        if(strcmp(mode,"source-exit-nonzero")==0) wait_kind=AEG_CHILD_EXIT_NONZERO;
+        if(strcmp(mode,"source-signal-exit")==0) wait_kind=AEG_CHILD_SIGNALED;
+        ticked=aeg_native_tick_source();
+        closed=aeg_native_close_source();
+        goto done;
+    }
     stopped=aeg_native_stop_source();
     clock_ms=strcmp(mode,"source-late-ack")==0 ? 100 : 50;
     ticked=aeg_native_tick_source();

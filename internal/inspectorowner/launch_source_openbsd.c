@@ -50,11 +50,12 @@ _Noreturn void aeg_start_child_exit(void) { _exit(77); }
 ssize_t aeg_start_read(int fd,unsigned char *p,size_t n) { return recv(fd,p,n,MSG_DONTWAIT); }
 pid_t aeg_start_wait(pid_t pid,int *kind) {
     int status; pid_t result=waitpid(pid,&status,WNOHANG|WUNTRACED);
-    *kind=0;
+    *kind=AEG_CHILD_NONE;
     if (result>0) {
-        if (WIFEXITED(status)) *kind=1;
-        else if (WIFSIGNALED(status)) *kind=2;
-        else if (WIFSTOPPED(status)) *kind=3;
+        if (WIFEXITED(status))
+            *kind=WEXITSTATUS(status)==0 ? AEG_CHILD_EXIT_ZERO : AEG_CHILD_EXIT_NONZERO;
+        else if (WIFSIGNALED(status)) *kind=AEG_CHILD_SIGNALED;
+        else if (WIFSTOPPED(status)) *kind=AEG_CHILD_STOPPED;
     }
     return result;
 }

@@ -56,7 +56,8 @@ int main(int argc,char **argv) {
         /* Actual sole wait may prove terminal independently of Stop/ACK. */
         if(strcmp(scenario,"native-pending")==0) wait_kind=0;
         if(strcmp(scenario,"native-stopped")==0) wait_kind=3;
-        if(strcmp(scenario,"native-signaled")==0) wait_kind=2;
+        if(strcmp(scenario,"native-signaled")==0) wait_kind=AEG_CHILD_SIGNALED;
+        if(strcmp(scenario,"native-nonzero")==0) wait_kind=AEG_CHILD_EXIT_NONZERO;
         if(strcmp(scenario,"native-late")==0) {
             enum aeg_owner_intent intent;
             (void)aeg_owner_step(AEG_STOP,source_ms,&intent);

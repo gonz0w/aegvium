@@ -72,6 +72,7 @@ class InspectorNormalCleanTests(unittest.TestCase):
 
     def test_physical_cleanup_is_independent_of_diagnostic_or_timing_success(self):
         for name, terminal, target in [('native-nochild', 1, 0), ('native-signaled', 3, 0),
+                                       ('native-nonzero', 2, 0),
                                        ('native-late', 2, 3), ('native-clock', 2, 4)]:
             with self.subTest(name=name):
                 row = self.run_case(name)

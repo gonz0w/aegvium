@@ -9,6 +9,10 @@ pid_t aeg_start_fork(void);
 int aeg_start_exec(void);
 _Noreturn void aeg_start_child_exit(void);
 ssize_t aeg_start_read(int, unsigned char *, size_t);
+enum aeg_child_wait {
+    AEG_CHILD_NONE, AEG_CHILD_EXIT_ZERO, AEG_CHILD_SIGNALED,
+    AEG_CHILD_STOPPED, AEG_CHILD_EXIT_NONZERO
+};
 pid_t aeg_start_wait(pid_t, int *);
 int aeg_start_kill(pid_t);
 #endif
