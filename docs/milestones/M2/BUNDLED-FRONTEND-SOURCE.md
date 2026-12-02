@@ -148,6 +148,13 @@ unknown cleanup retains the owner/U/lock and blocks replacement. No state or log
 I/O participates in active stop/wait. Actual blocking calls, helper loss and the
 unchanged mandatory appliance shutdown bound still need native qualification.
 
+The frontend owner treats a child exit observed before retirement begins as a
+service failure, including exit status zero. On a stop request it checks for
+an already observed or queued exit before sending a signal. In both cases the
+owner reaps its original child once. A successful command exit requires a
+requested retirement, a successful child wait, and completion of owner cleanup.
+A startup failure remains a failure even when its child is successfully reaped.
+
 Successful CONTROL is historical prepared-data comparison, not Ready/allow or
 frontend acceptance. HAProxy's own DATA TLS and Aeg's same-request transaction/
 lease/backend barrier remain mandatory. Inspector loss or stale generation must

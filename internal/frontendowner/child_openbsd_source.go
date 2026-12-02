@@ -89,11 +89,13 @@ func (h *history) launchForeground() error {
 	if _, err := unix.Kevent(child.queue.fd(), []unix.Kevent_t{ev}, nil, &zero); err != nil {
 		child.uncertain, h.uncertain = true, true
 		h.fail(err)
-		return child.retire() // original handle only, last stop before sole wait
+		_ = child.retire() // retain the launch failure even if cleanup succeeds
+		return ErrUnavailable
 	}
 	if !h.live() || !h.frontendLive() {
 		h.fail(ErrUnavailable)
-		return child.retire()
+		_ = child.retire()
+		return ErrUnavailable
 	}
 	return nil
 }
@@ -106,7 +108,7 @@ func (c *originalChild) pollExit() (bool, error) {
 	zero := unix.NsecToTimespec(0)
 	n, err := unix.Kevent(c.queue.fd(), nil, events[:], &zero)
 	if err == unix.EINTR {
-		return false, nil
+		return false, err
 	}
 	if err != nil {
 		c.phase, c.uncertain = childLost, true
@@ -165,7 +167,8 @@ func (c *originalChild) waitOnce() error {
 	if !c.retirement.origin.IsZero() && !c.retirement.live(time.Now()) {
 		c.late = true
 	}
-	if c.waitErr != nil || c.uncertain || c.late {
+	// An unsolicited exit is a service failure even if the child exited zero.
+	if c.retirement.origin.IsZero() || c.waitErr != nil || c.uncertain || c.late {
 		return ErrUnavailable
 	}
 	return nil
@@ -188,7 +191,7 @@ func (c *originalChild) supervise(ctx context.Context) error {
 			return c.retire()
 		}
 		done, err := c.pollExit()
-		if err != nil {
+		if err != nil && err != unix.EINTR {
 			c.uncertain = true
 			return c.retire()
 		}
@@ -205,6 +208,21 @@ func (c *originalChild) retire() error {
 		return ErrUnavailable
 	}
 	c.frontend.withdraw()
+	// A queued NOTE_EXIT predates our first shutdown observation. Check it
+	// before assigning a retirement origin or signalling the original child.
+	if !c.exitSeen {
+		if _, err := c.pollExit(); err != nil {
+			// An interrupted observation cannot establish exit ordering.
+			// Keep the failure sticky while the original owner cleans up.
+			c.uncertain = true
+			if err != unix.EINTR {
+				return ErrUnavailable
+			}
+		}
+	}
+	if c.exitSeen {
+		return c.waitOnce()
+	}
 	c.retirement.begin(time.Now())
 	c.pollRetiringService()
 	if !c.term && !c.retirement.killDue(time.Now()) {
@@ -222,7 +240,7 @@ func (c *originalChild) retire() error {
 			c.late = true
 		}
 		done, e := c.pollExit()
-		if e != nil {
+		if e != nil && e != unix.EINTR {
 			c.uncertain = true
 		}
 		if done {

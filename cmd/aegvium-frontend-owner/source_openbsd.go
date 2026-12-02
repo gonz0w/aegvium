@@ -26,5 +26,4 @@ func main() {
 	if len(os.Args) != 1 || frontendowner.RunSource() != nil {
 		os.Exit(77)
 	}
-	os.Exit(77)
 }
