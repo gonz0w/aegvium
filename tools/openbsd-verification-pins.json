@@ -1,0 +1,41 @@
+{
+  "release": "8.0",
+  "architecture": "arm64",
+  "package_repository": "https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/aarch64/",
+  "packages_sha256": {
+    "bzip2-1.0.8p0.tgz": "93bb4f250b82937adbd991929dd0a49ac5597029caf9b7ae36dd8447c00e690f",
+    "curl-8.22.0.tgz": "f0569bc950a18607e58ca50d08cdae63f8b9d4e70ed67795b56e8869e002df1f",
+    "cvsps-2.1p3.tgz": "23878d588e4bb339eb41c7554867130de3fefd699972115a51b00f0d6b65348a",
+    "gettext-runtime-1.0.tgz": "1045d4ee614942d0b67e7ccb2200e50bad29d4f76a34a1850e4996f1811956c8",
+    "git-2.55.0p0.tgz": "18732b721e6ca517d58d4a43104a0ebc6bbe3fdd8d7cf5da1af1016755b44c8b",
+    "gitwrapper-0.129.tgz": "1b5caced9872e3fba7e8f4a58cb578efa40eb78a68462fdbf5180023f14da1e2",
+    "gmp-6.3.0p0.tgz": "2141a7979dbe4ca02c2e1f981e4d5672a853c2138dd44f605b68c225af4bf40e",
+    "libffi-3.8.0.tgz": "f17621e05b8e481fb54238bf7f594b5e13b1b50f213848423d2f9e734ee1fd55",
+    "libiconv-1.19.tgz": "f4511ce51fb373a4e46b1489178b22c95978c22ce5eb5711346dbb4018f0bea9",
+    "libyaml-0.2.5.tgz": "89cad0cc25b2319fa688a61bd55b4e6d64bd9f8eee1caf2c005012b68e45e505",
+    "lz4-1.10.0.tgz": "d1ba95380f4c09132c01d8064ff57a1095b59a8d3dbe8c19af33e95c2b7fa4b4",
+    "nghttp2-1.70.0.tgz": "e923fa62a30ed8b85689c8a54b244f4518101350fe2e47c600971295e0a0b2b6",
+    "nghttp3-1.18.0.tgz": "84782aa26588670bd305a1a3d3876dce7b08ec82eda800582cef7be747f1a4e5",
+    "ngtcp2-1.25.0.tgz": "06215754054d6d493331fc7d52332a9d77c983448c88793cf46e8c59c42f53b6",
+    "p5-Error-0.17030.tgz": "5baf819e840a280da318c04684b03d74758c48ffafa58ba6da37e9b50a71dda4",
+    "p5-Mail-Tools-2.21p0.tgz": "44b72e300eab90522daebbcc1572a13a9baae8819994ca307a79f617b4fa283d",
+    "p5-Time-TimeDate-2.35.tgz": "b9b72e0d799e45a96802be8ed3fb9e3990ffe76188a236069cf7081db2c282bd",
+    "py3-yaml-6.0.3p0.tgz": "9652f6378a6ae9b05f240f1dfe1e62885f7335036cb51413144178a14c08b86b",
+    "python-3.14.7p0.tgz": "6c893df8ae731c1795057de782315916863e8c8bd4ebdb4736ee6db19cc53ab9",
+    "shellcheck-0.11.0p0.tgz": "5822e8d481cbc67af383fe910f6a3c5a78febc925508a433c49b5686c060bed1",
+    "sqlite3-3.53.2.tgz": "77d41a680bcec5df319e7297e426ec4ece3828efee7fb9081327955bd4870a69",
+    "xz-5.8.4.tgz": "622b4d8c6d2c07b7633f8e0ca04def7271f90fade63785c276d710740948c249",
+    "zstd-1.5.7p0.tgz": "81e58b2232cea70536976496c201c6dd81c34c57f8f238393c9b40e658f98037"
+  },
+  "shellcheck_executable_sha256": "2bbd427d413c42a62a7c1be79d6e01bad9bf2302d4e1c8893a60234757993d60",
+  "go": {
+    "archive": "go1.27.2.openbsd-arm64.tar.gz",
+    "sha256": "befd66f13c7bd83fa3fa794a3deec5a1d6b5bf64817afbedaf258b10257f875c"
+  },
+  "gitleaks": {
+    "module": "github.com/zricethezav/gitleaks/v8",
+    "version": "v8.30.1",
+    "archive": "gitleaks-v8.30.1.zip",
+    "sha256": "4fd70631c0f6159e38fdb99ad126e3ba60d4212420062029d3dc5f510f6f2961"
+  }
+}

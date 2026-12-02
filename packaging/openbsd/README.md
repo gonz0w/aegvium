@@ -1,0 +1,228 @@
+# OpenBSD8.0 product package and commissioning source
+
+Partial source delivery for [#23](https://github.com/gonz0w/aegvium/issues/23),
+[#31](https://github.com/gonz0w/aegvium/issues/31) and
+[#32](https://github.com/gonz0w/aegvium/issues/32). BootWeave supplies the installer. Aegvium tracks installed commissioning and service lifecycle evidence in [#33](https://github.com/gonz0w/aegvium/issues/33).
+
+## Package recipe
+
+`make source-package` is a fixed **native OpenBSD8.0** recipe for amd64/arm64.
+Its default target refuses77. It requires a new private `.source-package`,
+nonroot build, exact project Go version and independently authenticated local
+source/tool/module inputs. Install the authenticated `haproxy-3.2.25` package
+first so `pkg_create` can resolve its exact dependency from the local package
+database. The recipe checks this before creating output. Module fetching and toolchain downloads are off.
+It builds the existing real I, C supervisor S, frontend owner, commissioning and fixed service-client
+source entries. The amd64 commissioner uses cgo for OpenBSD’s socket peer credentials. The Go source and C units
+are the same runtime code, not package-specific refusal replacements.
+
+The source archive is `.source-package/aegvium-0.0.0.tgz`. The native
+architecture is recorded in the package metadata. `pkg_create -B` uses only the new
+stage, `/usr/local` prefix, the literal PLIST/DESCR and
+`-P net/haproxy:=:haproxy-3.2.25`. That identifies the selected default dependency,
+not authenticated package bytes or its recursively resolved closure. No Vectivium
+package is required. The recipe creates no account, credential, per-instance
+state, account or autostart. It packages the fixed rc source asset without
+enabling/starting it; no listener is opened and has no fetch/install/cleanup target.
+
+PLIST installs the five executable paths root:wheel0555 and
+`/usr/local/share/aegvium/package.images` root:wheel0444. Its fixed equality format
+is `AEGBIN1` plus LF, then three LF-terminated lines in the order `inspector`,
+`supervisor`, `frontend-owner`, each `name canonical-decimal-size lowercase-sha256`.
+Inspector/frontend-owner keep the64MiB source cap; S keeps the1MiB source cap.
+The manifest is bounded320 bytes and creates no signature or executable custody.
+The commissioner itself belongs to the separately authenticated package, not a
+self-authenticating manifest. Source notices are placed under
+`/usr/local/share/doc/aegvium`; the fixed Go LICENSE/PATENTS and vendored x-library LICENSE/PATENTS are copied
+from the same actual GOROOT used to build. Explicit versioned module notices use
+that build environment’s actual GOMODCACHE: the19-module retained engine/CRS legal
+inventory plus x/sys, including the separate CRS rules license and module patent
+files. No recursive inventory/collector or guessed substitute notice is used; a
+missing source notice aborts packaging. The jsonschema nested test-suite license
+is outside the packaged runtime input. The private Vect source release/licensing
+decision and final actual artifact attribution review remain distribution gates.
+
+Go's CGO-off flag does **not** prove a static OpenBSD image. Base libc, the dynamic
+loader, the C supervisor and actual HAProxy dependencies/SONAMEs still require
+native dependency inspection and pkg_create/pkg_add metadata acceptance. The recipe requires exactly one regular, nonsymlink `/usr/lib/libc.so.*` in
+the guarded native8.0 build environment, derives its actual `c.major.minor`,
+and passes that quoted resolved spec to `pkg_create -W`. On amd64 it also resolves
+base libpthread for the cgo commissioner. Missing/ambiguous or
+nondecimal names refuse; no version is guessed. This base-libc declaration is
+not complete staged-binary dependency/loader/SONAME closure evidence. Stock release/package trust
+and product package trust must be bound separately; measured hashes are equality
+only. The disposable handoff requires a separately signed package for its exact architecture.
+
+## Fixed production commissioning ABI
+
+The product entry is **`/usr/local/libexec/aegvium/commission` with no arguments**,
+invoked by BootWeave’s authenticated package entry inside the target. The
+OpenBSD 8.0 amd64 installer supplies a private Unix stream on descriptor 7.
+The commissioner checks the installer kernel and root peer, requests the held
+target with `G`, and receives a single directory descriptor with `T`. It verifies
+that directory is the chroot on a local writable FFS with asynchronous mounts disabled, then
+opens its placement root from that descriptor. The peer and target are checked
+again before writing and after readback. Once placement and directory closes
+succeed, the consumer sends `C` and requires BootWeave’s `C` reply within 30
+seconds. A missing grant or acknowledgement exits 77. Standalone, arm64 and
+cgo-disabled builds cannot acquire this installer grant.
+
+On the trusted build host, `bootweave_profile.bundled_site` composes the private
+site set using the merged BootWeave `tools.stock_site` module. Supply the exact
+signed Aegvium package, the authenticated stock dependency archives and their
+expected hashes, the pinned consumer public key tuple, the digest of the
+packaged commissioning executable, and the instance file bytes listed below.
+The profile selects `package-entry-v1` with an empty argument list and adds
+root-owned 0700 directories and 0400 files under `aegvium.install`. The returned
+archive contains per-instance TLS keys. Keep it on private per-instance media,
+sign its digest in the companion manifest, and keep the archive out of logs.
+
+The actual installer must continuously own **one fresh, never-started target** for
+the bundled standalone appliance. Frontend and inspector share that image with
+separate placement namespaces/runtime owners/principals. No second Vectivium
+image is required. Both-target ownership/handoff applies only when the optional
+external paired-image feature is selected. This command cannot establish either
+lifetime from root status, absent paths, package equality or descriptor bytes.
+Original installer/tool terminal cleanup and the actual once-only handoff remain
+the owner’s responsibilities; a returned line cannot discharge them.
+
+After independent stock/product package authentication and fixed package placement,
+the owner binds the existing private input schema under **`/aegvium.install`**,
+root:wheel0700. Its complete inventory is:
+
+- `pair.snapshot`, root:wheel0400, canonical AGPAIR≤8192 bytes with nonzero
+  generation. Bundled DATA requires AGPAIR2/M2-H1/3 and distinct CONTROL/DATA;
+  AGPAIR1 remains CONTROL-only in the independent external profile.
+- `frontend-mode`, root:wheel0400, exactly `bundled`+LF or `external`+LF.
+- `roles/`, protected root-owned directory, containing exactly
+  [the existing inspector/backend files and bounds](../../docs/milestones/M2/PRIVATE-BACKENDS.md).
+  Files are root:wheel0400 in staging, then root:dedicated-inspectorGID0440.
+  No credential/anchor issuer or automatic material generation is added.
+- `frontend/`, bundled only, protected root-owned directory containing exactly
+  `frontend-role`≤253, `frontend-listen`≤21, `public.pem`/`frontend.pem`≤81920 each,
+  `inspector-root.pem`≤32768 and `server.der`/`client.der`≤16384 each, all0400.
+  Role and canonical IPv4 listen text have no trailing LF. The helper compiles
+  its own fixed DATA-only configuration; supplied config/owner binaries refuse.
+  External mode requires this directory absent, never a fallback from a bundle.
+
+There is no `expected`, payload archive, compiler source or image supplied to the
+production entry. Package images are bounded/read twice/current-metadata checked
+and matched to the independently authenticated package manifest before and after
+placement. Each executable is hashed twice using a 32 KiB buffer so the installer
+can verify large files within its data limit. Shared executables are never replaced by commissioning. A package hash
+check does not qualify loader, update custody or native runtime behavior.
+
+Only new `/var/db/aegvium`0700 and `/etc/aegvium`0755 may be created. Existing
+state refuses; there is no reset, repair, import or recovery mode. The same
+existing fixed `useradd` operation creates only the unique disabled-login
+`_aegvium` principal and verifies its target account databases. Bundled mode
+requires the separately installed package `_haproxy`604:604 identity with home
+`/var/haproxy` and shell `/sbin/nologin`. The frontend configuration uses
+`/var/empty` as its chroot; it does not
+create or repair it. That retained numeric package expectation needs exact8.0
+package/account/drop/chroot validation.
+
+The commissioner reads the complete selected frontend input set, prepares its
+configuration and initial records, and checks the bundled package account
+before creating product state or the inspector account. It places the prepared
+bytes and rechecks the bundled account after the inspector account is created.
+
+The initializer shares `commission.InitialFiles` with the deterministic payload
+encoder: `inspector.pin`, `pair.snapshot`, `launch.intent`,8192-byte AEGSEC1
+`security.records` and128-byte AEGOWN1 `launch.state`, all root:wheel0600.
+Together with the inspector executable those are the **six** payload members.
+The existing opaque role/anchor/AGBACK1 coverage and fixed frontend material/config/
+AGPAIR placement are reused. Bundled mode initializes its own empty consumed/lock
+namespace and160-byte AEGFRN1 C data, with the same protected modes. It also places its own8192-byte
+`var/db/aegvium/frontend/security.records` root:wheel0600, using the same bounded
+empty-segment format anchored to the selected first generation predecessor.
+External mode creates no frontend records, and the six-member inspector payload
+is unchanged. These initial
+bytes grant no fresh custody, runtime admission or replacement authority.
+
+Every created file uses exclusive/no-follow writes, bounded metadata/hash readback,
+file sync and parent-directory sync. Any fault retains partial state and prevents
+successful handoff; no partial target or historical data is deleted. After all
+owned local file/directory closure, success emits only:
+
+```text
+AGCOMMISSION1 <32-hex-generation> <64-hex-full-descriptor-sha256> <64-hex-package.images-sha256>
+```
+
+It means observed placement, **not Ready**, service enablement, physical process
+retirement, target freshness, credential validity or authority to start. The caller
+still owns the original commissioning/tool process and exclusive target lifetime.
+
+## Remaining integration and evidence
+
+Aegvium owns its production8.0 profile, package/commission composition and setup
+instructions. Bootweave is an external general-purpose installer: only reusable
+schemas/extension mechanisms belong there, never Aegvium-specific dispatch,
+accounts or roles. The actual generic installation job still must supply the
+original target lifetime; a profile cannot issue that authority. No new concrete
+profile syntax is invented before the generic schema is provided. The private
+`tools/commission-owner.py` / `install.site`7.9 workflow remains historical research;
+none of its ISO pins, arbitrary root-hook delivery or execution authority is
+promoted to production by this ABI. No new generic installer schema is defined.
+
+Still missing are actual native package artifacts/recursive signatures and closure,
+the real installer-owned fresh-target invocation/handoff, native service ordering/enable/readback,
+complete required frontend audit/health, same-appliance principal/network/key/backend
+isolation, strict original-wire and inspection/backend fidelity, aggregate resource
+limits, crash/recovery and mandatory four-second shutdown acceptance. The source
+recipe/commission body closes an internally owned implementation gap; it provides
+none of that native qualification and does not activate a service.
+
+
+## Local service-control source
+
+The packaged `/etc/rc.d/aegvium`0555 and `/usr/local/libexec/aegvium/service`0555
+connect fixed start/status/stop source paths in the existing owners. Commissioning
+persists the explicit nonsecret profile as `/etc/aegvium/frontend-mode`,
+root:wheel0600, exactly `bundled`+LF or `external`+LF. Absence is a refusal, never
+an implicit external mode. The six-member initial payload archive is unchanged.
+
+The client accepts only `mode` or `<inspector|frontend> <status|stop>`. It reads
+only the fixed profile, or opens one transient root-only Unix connection to the
+selected owner. Its immutable native gate is false before all file/socket effects.
+Each owner opens its own protected fixed endpoint and validates same-connection
+root credentials; the fixed protocol has no arbitrary path, PID, signal or command.
+See [control lifetime/accounting](../../docs/milestones/M2/LOCAL-STATUS.md#root-only-owner-control-source).
+
+`status` reports the actual owner's phase with `qualified=0`; it is not serving
+readiness. `stop` exits2 after a valid retiring reply because cancellation is pending.
+The rc stop path bypasses running-state prechecks, requests both owners even
+after partial startup, and returns failure/pending rather than
+claiming reclamation. `reload` and external-profile restart refuse; bundled restart is guarded source only. A subsequent rc process has
+no original-child wait custody: endpoint absence, a STOP reply and parsed C cannot
+issue qualified restart. The guarded successor source consumes the existing qualified protected-history
+provenance under both original namespace locks; no replacement PID/receipt
+authority is added. Actual native provenance and timing proof remain missing.
+
+The rc start source reads the explicit mode, starts S and waits a bounded12 polls
+for that owner's observation before starting the bundled frontend owner. It does
+not adopt/signal a PID after a failed partial start. No crash-restart loop is added.
+This source ordering has not run, and startup polls do not prove the mandatory
+four-second shutdown target; the one-way shared-epoch stop source includes notification time in that
+unqualified common budget, never fresh grace for either owner. The immutable S/frontend/service gates still refuse.
+
+
+The same existing frontend-owner executable also has the exact
+`prepare-successor` source command for a stopped bundled generation-only successor.
+See [the fixed source transaction](../../docs/milestones/M2/NORMAL-CLEAN-SETTLEMENT.md#normal-generation-only-successor-preparation-source).
+It derives g+1 and the matching full-digest backend binding in memory from the
+actual protected current files under both existing exclusive locks; no manually
+staged successor files are needed. It never resets U/C, changes
+roles/keys/endpoints or grants Ready. Source gating remains false; no new package
+binary, service actor or rc restart proof is added. Actual generation preparation,
+crash/durability and successor admission remain native qualification work.
+
+
+Bundled rc restart source now invokes fixed `service stop-all`, then
+`frontend-owner prepare-successor-before <T0>`, then existing rc start. The scalar
+is bounded timing data, not an authority receipt. The normal successor acquires
+both trusted clean histories before the conservative common shutdown cutoff,
+then performs separately bounded configuration preparation. It never infers
+physical cleanup from a stop reply, absent socket or parsed C alone. See
+[shared stop source and native gaps](../../docs/milestones/M2/NORMAL-CLEAN-SETTLEMENT.md#shared-stop-and-rc-restart-source).
+Service control, inspector launch and frontend launch retain their qualification gates.
