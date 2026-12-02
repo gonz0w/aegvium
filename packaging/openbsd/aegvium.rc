@@ -10,7 +10,9 @@ frontend="/usr/local/libexec/aegvium/frontend-owner"
 # shellcheck disable=SC2034
 rc_reload=NO
 owner_running() {
-	[[ "$("${control}" "$1" status 2>/dev/null)" == "AGCTL1 $1 owned-running qualified=0" ]]
+	local reply
+	reply=$("${control}" "$1" status 2>/dev/null) || return 1
+	[[ "${reply}" == "AGCTL1 $1 owned-running qualified=0" ]]
 }
 wait_owned() {
 	integer remaining=12
@@ -41,6 +43,8 @@ rc_start() {
 	if [[ "${mode}" == bundled ]]; then
 		"${frontend}" >/dev/null 2>&1 &
 		wait_owned frontend || return 1
+		# The inspector can retire while the frontend starts.
+		owner_running inspector || return 1
 	fi
 }
 rc_stop() {
