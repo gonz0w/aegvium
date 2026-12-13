@@ -7,11 +7,45 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
+
+// Run in a fresh process. A shell trap can stay deferred during a blocking
+// read, which would measure shell behavior instead of the owner's signal.
+func TestNativeExitHelper(t *testing.T) {
+	code := os.Getenv("AEGVIUM_TEST_EXIT")
+	if code != "0" && code != "2" {
+		t.Skip("subprocess only")
+	}
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGUSR1)
+	eof := make(chan error, 1)
+	go func() {
+		var b [1]byte
+		_, err := os.Stdin.Read(b[:])
+		eof <- err
+	}()
+	if _, err := os.Stdout.Write([]byte{'R'}); err != nil {
+		os.Exit(3)
+	}
+	select {
+	case <-sig:
+	case err := <-eof:
+		if err != io.EOF {
+			os.Exit(3)
+		}
+	}
+	if code == "2" {
+		os.Exit(2)
+	}
+	os.Exit(0)
+}
 
 // Only the original-child wait and retirement paths run. The child reports
 // when its USR1 handler is ready, then blocks on its private input pipe.
@@ -36,7 +70,8 @@ func TestNativeChildShutdownOutcome(t *testing.T) {
 			unix.CloseOnExec(q)
 			queue := os.NewFile(uintptr(q), "child-events")
 			defer queue.Close()
-			cmd := exec.Command("/bin/ksh", "-c", "trap 'exit "+tc.exitCode+"' USR1; printf R; read -r line; exit "+tc.exitCode)
+			cmd := exec.Command(os.Args[0], "-test.run=^TestNativeExitHelper$")
+			cmd.Env = []string{"AEGVIUM_TEST_EXIT=" + tc.exitCode, "GOMAXPROCS=1"}
 			input, err := cmd.StdinPipe()
 			if err != nil {
 				t.Fatal(err)
@@ -70,7 +105,7 @@ func TestNativeChildShutdownOutcome(t *testing.T) {
 				err := c.retire()
 				if !c.finish || c.kill || c.retirement.origin.IsZero() ||
 					(tc.exitCode == "0" && err != nil) ||
-					(tc.exitCode != "0" && (err != ErrUnavailable || c.waitErr == nil)) {
+					(tc.exitCode != "0" && (err != ErrUnavailable || c.waitErr == nil || c.state == nil || c.state.ExitCode() != 2)) {
 					t.Fatalf("requested shutdown: wait=%v retirement=%v", c.waitErr, err)
 				}
 			} else {
@@ -78,7 +113,20 @@ func TestNativeChildShutdownOutcome(t *testing.T) {
 					t.Fatal(err)
 				}
 				poll := []unix.PollFd{{Fd: int32(q), Events: unix.POLLIN}}
-				n, err := unix.Poll(poll, 3000)
+				// An interrupted poll spends the same budget. Never restart
+				// the timeout or perform a consuming wait to observe readiness.
+				until := time.Now().Add(3 * time.Second)
+				var n int
+				for {
+					left := time.Until(until)
+					if left <= 0 {
+						t.Fatal("child exit timeout")
+					}
+					n, err = unix.Poll(poll, int((left+time.Millisecond-1)/time.Millisecond))
+					if err != unix.EINTR {
+						break
+					}
+				}
 				if err != nil || n != 1 || poll[0].Revents&unix.POLLIN == 0 {
 					t.Fatalf("child did not queue an exit: %d, %v", n, err)
 				}
