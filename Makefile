@@ -18,7 +18,7 @@ verify: check lint test secrets
 
 .PHONY: contract-check contract-race contract-fuzz
 contract-check: storage-preflight
-	@test -z "$$(.tools/go/bin/gofmt -l internal)"
+	@test -z "$$(.tools/go/bin/gofmt -l internal tools/comparepayload)"
 	sh tools/run-contract-go.sh vet ./...
 	sh tools/run-contract-go.sh test -count=1 -timeout=60s ./...
 contract-race: storage-preflight
