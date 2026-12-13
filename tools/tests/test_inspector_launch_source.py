@@ -42,6 +42,19 @@ class InspectorLaunchSourceTests(unittest.TestCase):
         self.assertEqual(row['forks'], 1)
         return row
 
+    def test_child_caps_file_limit_before_pledge(self):
+        # Compile the OpenBSD exec boundary alone with intercepted OS calls.
+        adapter = (ROOT / 'internal/inspectorowner/launch_source_openbsd.c').read_text()
+        start = adapter.index('int aeg_start_exec(void)')
+        end = adapter.index('_Noreturn void aeg_start_child_exit', start)
+        harness = (ROOT / 'tools/tests/fixtures/inspector-exec-limit.c').read_text()
+        binary = self.work / 'exec-limit'
+        subprocess.run(['/usr/bin/cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
+                        '-pedantic', '-x', 'c', '-', '-o', str(binary)],
+                       input=harness + adapter[start:end], text=True, check=True,
+                       env=self.env, timeout=30)
+        subprocess.run([str(binary)], env=self.env, timeout=5, check=True)
+
     def test_same_child_lifecycle_and_retention(self):
         for name in ['normal', 'fragments', 'bad-start', 'short-stop', 'late-ack', 'close-error', 'missing', 'denied']:
             with self.subTest(name=name):

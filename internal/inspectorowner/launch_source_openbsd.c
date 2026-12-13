@@ -3,6 +3,7 @@
 #error "OpenBSD source only; never run this adapter in host fixtures"
 #endif
 #include "launch_source_os.h"
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <limits.h>
@@ -39,6 +40,15 @@ pid_t aeg_start_fork(void) {
 int aeg_start_exec(void) {
     char *const argv[]={"/usr/local/libexec/aegvium/inspector",NULL};
     char *const envp[]={NULL};
+    struct rlimit files;
+    /* Go's syscall init raises a low soft limit when the hard limit allows
+     * it. The pledged image cannot call setrlimit. In the child only, cap
+     * the hard limit at the inherited soft limit before the fixed exec. */
+    if (getrlimit(RLIMIT_NOFILE,&files)!=0 || files.rlim_cur>files.rlim_max) return -1;
+    if (files.rlim_cur<files.rlim_max) {
+        files.rlim_max=files.rlim_cur;
+        if (setrlimit(RLIMIT_NOFILE,&files)!=0) return -1;
+    }
     /* Approved DATA SOURCE requires fixed numeric listeners/backend TLS. The
      * inspector permits only the separately built fixed loopback profile.
      * No dns/proc/id/fdpass or further exec survives this one fixed exec.
