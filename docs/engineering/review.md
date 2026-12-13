@@ -1,6 +1,6 @@
 # Local review and PR policy
 
-Private [gonz0w/aegvium](https://github.com/gonz0w/aegvium) follows NAS's local-evidence
+The public repository [gonz0w/aegvium](https://github.com/gonz0w/aegvium) follows NAS's local-evidence
 approach. Actions are disabled. Checks run in the foreground with `make verify`;
 there is no hosted fallback, self-hosted runner or success-status publisher.
 FWS/EdgeWall runner workflows are not copied into Aegvium. GitHub does not enforce

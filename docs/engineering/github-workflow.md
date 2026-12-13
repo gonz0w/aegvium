@@ -1,6 +1,6 @@
 # GitHub work and acceptance workflow
 
-Aegvium uses one private [Project](https://github.com/users/gonz0w/projects/5) and [repository](https://github.com/gonz0w/aegvium). Git owns PRD/EDD/Test Design, contracts, ADRs and source-bound evidence. GitHub owns live status, priority and native dependencies. No repository split or product implementation is approved by backlog creation.
+Aegvium uses a private [Project](https://github.com/users/gonz0w/projects/5) and a public [repository](https://github.com/gonz0w/aegvium). Git owns PRD/EDD/Test Design, contracts, ADRs and source-bound evidence. GitHub owns live status, priority and native dependencies. No repository split or product implementation is approved by backlog creation.
 
 ## Work items and labels
 

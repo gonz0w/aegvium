@@ -3,7 +3,7 @@
 [Agent Temper project policy and routing](PROJECT.md) index the pinned method
 and existing contribution, verification and authority rules.
 
-Aegvium is being built as a preconfigured OpenBSD WAF appliance for a VM or supported bare metal, with hardened defaults, useful local logging/health and minimal site-specific setup. It must protect applications without requiring Vectivium or another suite runtime. The homelab deployment uses a dedicated VM behind EdgeWall. BSD-3-Clause; independent of the OpenBSD project. Private repository: [gonz0w/aegvium](https://github.com/gonz0w/aegvium).
+Aegvium is being built as a preconfigured OpenBSD WAF appliance for a VM or supported bare metal, with hardened defaults, useful local logging/health and minimal site-specific setup. It must protect applications without requiring Vectivium or another suite runtime. The homelab deployment uses a dedicated VM behind EdgeWall. BSD-3-Clause; independent of the OpenBSD project. Public repository [gonz0w/aegvium](https://github.com/gonz0w/aegvium).
 
 A runnable lab companion now forwards owned HTTP/HTTPS applications through pinned Coraza/OWASP CRS. It supports verified HTTPS backends, strict route allowlists, transactional SIGHUP route replacement and four-request admission. Stock relayd can terminate TLS in the retained control or pass TCP/TLS to the companion, where actual SNI/HTTP authority binding is enforced. The [M2 boundary](docs/architecture/adr-0010-frontend-key-mandatory-inspector.md) is now selected for reviewed source adoption; runtime integration remains unimplemented/unqualified. This is not an installable WAF.
 
@@ -28,6 +28,11 @@ The optional sender-containment experiment uses stock PF to restrict fresh conne
 | Transport diagnostics (host tooling) | [Focused helper/admission checks](research/coraza/transport-diagnostic-observations.json) and [durable phase checkpoints](docs/milestones/M1/NATIVE-ENGINE.md#ordinary-run-checkpoint-packet). Fixed error classes, timings, sampled health counts and run states preserve failure detail. Native integration is unexecuted; the retained reload failure remains unexplained. |
 | Existing connector comparison | [Configured Caddy TLS/server/reverse-proxy](research/native/configured-caddy-observations.json), [API/rule-pool findings](research/connector/README.md), [comparison](docs/research/connector-comparison.md). No complete parity or runtime selection. |
 | Dependencies and advisories | [Review](docs/research/dependency-review.md), [compatible remediation](research/native/dependency-remediation-observations.json). Companion source scans have no findings; Caddy retains CEL package-only and deprecated OpenPGP module-only adoption blockers. |
+
+The [pair descriptor model](docs/milestones/M2/A01a-pair-model.md) supports the
+original AGPAIR1 format and the [AGPAIR2 extension](docs/milestones/M2/AGPAIR2.md).
+The independent AGPAIR1 vectors check compatibility. Matching descriptor bytes
+alone establish neither peer identity nor readiness.
 
 ## Build and verify
 
