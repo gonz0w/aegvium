@@ -12,7 +12,7 @@
 | BootWeave install | Intended builder | Accepted external contract and disposable install evidence |
 | Personal use | None | Combined native stability and explicit acceptance |
 
-Research now requires pinned Go 1.27.2; prior Go 1.27.0 runs remain historical. See [dependency review](../research/dependency-review.md) for initial advisories and the fresh patched scan.
+Current builds require Go 1.27.5. Evidence from earlier toolchains remains historical. See [dependency review](../research/dependency-review.md) for initial advisories and the fresh patched scan.
 
 ### Descriptor compatibility
 

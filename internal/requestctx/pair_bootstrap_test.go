@@ -152,7 +152,10 @@ func TestPairBootstrapFramingRefusalConsumesActualRead(t *testing.T) {
 		copy(bad[8:10], size[:])
 		r := &bootstrapRead{frame: bad, n: len(bad)}
 		b := &inheritedPairBootstrap{endpoint: r}
-		if b.consume() == nil || b.consume() == nil || r.calls != 1 || !b.uncertain || b.snapshot != nil || b.endpoint != r {
+		if b.consume() == nil {
+			t.Fatal("invalid descriptor size accepted")
+		}
+		if b.consume() == nil || r.calls != 1 || !b.uncertain || b.snapshot != nil || b.endpoint != r {
 			t.Fatal("invalid descriptor size retried or escaped ownership")
 		}
 	}

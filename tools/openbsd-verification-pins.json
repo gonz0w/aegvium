@@ -29,8 +29,8 @@
   },
   "shellcheck_executable_sha256": "2bbd427d413c42a62a7c1be79d6e01bad9bf2302d4e1c8893a60234757993d60",
   "go": {
-    "archive": "go1.27.2.openbsd-arm64.tar.gz",
-    "sha256": "befd66f13c7bd83fa3fa794a3deec5a1d6b5bf64817afbedaf258b10257f875c"
+    "archive": "go1.27.5.openbsd-arm64.tar.gz",
+    "sha256": "5fb52ce3b0d120a9ac9ffdab7983eb36bd55b223ce7c40b8b874839941138e49"
   },
   "gitleaks": {
     "module": "github.com/zricethezav/gitleaks/v8",

@@ -166,7 +166,7 @@ def parse_build(text, inputs):
             if len(parts) != 3 or parts[1] in receipts:
                 raise ValueError('lifecycle build receipt invalid')
             receipts[parts[1]] = parts[2]
-    expected = {'os': 'OpenBSD 7.9 amd64', 'version': 'go1.27.2', 'uid': '32767',
+    expected = {'os': 'OpenBSD 7.9 amd64', 'version': 'go1.27.5', 'uid': '32767',
                 'compiler': inputs['compiler_executable_sha256'], 'source': inputs['source_sha256']}
     if (not build_progress(text)['complete']
             or text.splitlines()[-1:] != ['LCSTEP outputs-verified']

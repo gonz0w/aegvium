@@ -10,7 +10,11 @@ protected-history and authenticated CONTROL source from user-owned Vectivium
 runtime dependency or a new generic lifecycle service. The inspector's existing
 C owner and required records remain unchanged.
 
-Use `golang.org/x/sys/unix` v0.49.0 for actual OpenBSD Openat/Fstatat/Flock,
+The [2026-12-13 appliance refresh](../research/dependency-review.md#appliance-toolchain-and-module-refresh-2026-12-13)
+updates the selected x/sys version to v0.50.0. The original evidence below
+applies to v0.49.0. The binding scope and activation requirements are unchanged.
+
+The original selection used `golang.org/x/sys/unix` v0.49.0 for OpenBSD Openat/Fstatat/Flock,
 Fstatfs/Fsync, Fcntl and Kqueue/Kevent bindings. Public os.Root does not supply
 the exact no-follow component opens used here, and raw syscall-number shortcuts
 are not a substitute for supported OpenBSD libc entry points. The retained

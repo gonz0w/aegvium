@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Pure source inventory controls; never invokes make/pkg_create/native code."""
+import json
 from pathlib import Path
 import unittest
 
@@ -7,6 +8,27 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class OpenBSDPackageTests(unittest.TestCase):
+    def test_toolchain_and_packaged_module_notices_match_product(self):
+        version = (ROOT / '.go-version').read_text().strip()
+        module = (ROOT / 'go.mod').read_text().splitlines()
+        self.assertIn('go ' + version, module)
+        pins = json.loads((ROOT / 'tools/research-pins.json').read_text())['go']
+        self.assertEqual(pins['version'], version)
+        for platform, pin in pins['artifacts'].items():
+            self.assertTrue(pin['url'].endswith(
+                f"/go{version}.{platform.replace('_', '-')}.tar.gz"))
+        native = json.loads((ROOT / 'tools/openbsd-verification-pins.json').read_text())
+        self.assertEqual(native['go']['archive'], f"go{version}.openbsd-arm64.tar.gz")
+        recipe = (ROOT / 'packaging/openbsd/Makefile').read_text()
+        plist = (ROOT / 'packaging/openbsd/PLIST').read_text().splitlines()
+        for name in ('net', 'sync', 'sys', 'text'):
+            path = 'golang.org/x/' + name
+            versions = [line.split()[1] for line in module if line.strip().startswith(path + ' ')]
+            self.assertEqual(len(versions), 1)
+            for notice in ('LICENSE', 'PATENTS'):
+                self.assertIn(f'/{path}@{versions[0]}/{notice}', recipe)
+                self.assertIn(f'share/doc/aegvium/licenses/x-{name}-{versions[0]}.{notice}', plist)
+
     def test_package_assets_exclude_per_instance_authority(self):
         lines = (ROOT / 'packaging/openbsd/PLIST').read_text().splitlines()
         files = [line for line in lines if line and not line.startswith('@')]
@@ -42,14 +64,14 @@ class OpenBSDPackageTests(unittest.TestCase):
                 'match-v1.1.1.LICENSE',
                 'pretty-v1.2.1.LICENSE',
                 'ocsf-schema-golang-v1.0.3.LICENSE',
-                'x-net-v0.60.0.LICENSE',
-                'x-net-v0.60.0.PATENTS',
-                'x-sync-v0.23.0.LICENSE',
-                'x-sync-v0.23.0.PATENTS',
-                'x-sys-v0.49.0.LICENSE',
-                'x-sys-v0.49.0.PATENTS',
-                'x-text-v0.42.0.LICENSE',
-                'x-text-v0.42.0.PATENTS',
+                'x-net-v0.64.0.LICENSE',
+                'x-net-v0.64.0.PATENTS',
+                'x-sync-v0.25.0.LICENSE',
+                'x-sync-v0.25.0.PATENTS',
+                'x-sys-v0.50.0.LICENSE',
+                'x-sys-v0.50.0.PATENTS',
+                'x-text-v0.44.0.LICENSE',
+                'x-text-v0.44.0.PATENTS',
                 'protobuf-v1.36.11.LICENSE',
                 'protobuf-v1.36.11.PATENTS',
                 'binaryregexp-v0.2.0.LICENSE',
@@ -77,7 +99,7 @@ class OpenBSDPackageTests(unittest.TestCase):
         self.assertIn('go env GOMODCACHE', recipe)
         self.assertIn('/src/vendor/golang.org/x/crypto/PATENTS', recipe)
         self.assertIn('/github.com/corazawaf/coraza-coreruleset/v4@v4.25.0/rules/LICENSE', recipe)
-        self.assertIn('/golang.org/x/sys@v0.49.0/PATENTS', recipe)
+        self.assertIn('/golang.org/x/sys@v0.50.0/PATENTS', recipe)
         entry = (ROOT / 'cmd/aegvium-commission/source_openbsd.go').read_text()
         self.assertIn('len(os.Args) != 1', entry)
         self.assertIn('commissionplace.RunProduction()', entry)

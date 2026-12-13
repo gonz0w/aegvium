@@ -507,7 +507,7 @@ def parse_connector_build(text, source_hash, compiler_hash):
                 raise ValueError('malformed/duplicate connector build receipt')
             values[parts[1]] = parts[2]
     if (set(values) != {'os', 'version', 'compiler', 'source', 'uid', 'binary'}
-            or values.get('os') != 'OpenBSD 7.9 amd64' or values.get('version') != 'go1.27.2'
+            or values.get('os') != 'OpenBSD 7.9 amd64' or values.get('version') != 'go1.27.5'
             or values.get('uid') != '32767' or values.get('source') != source_hash or values.get('compiler') != compiler_hash
             or any(not re.fullmatch('[0-9a-f]{64}', values.get(k, '')) for k in ('compiler', 'source', 'binary'))):
         raise ValueError('incomplete/mismatched connector native build')

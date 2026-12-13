@@ -70,13 +70,3 @@ func acquireInheritedPairFD3() (owner *inheritedPairBootstrap, err error) {
 	complete = true
 	return owner, nil
 }
-
-// The trusted real-launch entry is still unissued. A local match prepares only
-// the same-channel configuration; it deliberately constructs no TLS receiver.
-func prepareInheritedPairSnapshot() error {
-	owner, err := acquireInheritedPairFD3()
-	if err != nil {
-		return errPair
-	}
-	return owner.consume()
-}

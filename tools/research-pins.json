@@ -1,16 +1,16 @@
 {
   "go": {
-    "version": "1.27.2",
+    "version": "1.27.5",
     "source": "https://go.dev/dl/?mode=json",
     "artifacts": {
       "darwin_arm64": {
-        "url": "https://go.dev/dl/go1.27.2.darwin-arm64.tar.gz",
-        "sha256": "76812b213b1b2302c978d28fa52fa92d541704b9e7d9d5db8002c50e4018c4c5"
+        "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz",
+        "sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0"
       },
       "openbsd_amd64": {
-        "url": "https://go.dev/dl/go1.27.2.openbsd-amd64.tar.gz",
-        "sha256": "ab74a2b31761a8c34e9a1059b0f9c82a7db42780fde4e35bac270758d45816a1",
-        "size": 70013564
+        "url": "https://go.dev/dl/go1.27.5.openbsd-amd64.tar.gz",
+        "sha256": "5232f04604393d07e1935d9cfc4a501e01b24cf622a01a200e3e768714859d30",
+        "size": 70170538
       }
     }
   },

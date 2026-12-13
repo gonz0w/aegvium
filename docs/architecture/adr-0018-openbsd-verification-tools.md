@@ -7,7 +7,7 @@ The official OpenBSD package repository supplies Python 3.14.7, PyYAML
 6.0.3, Git and ShellCheck 0.11.0. The OpenBSD package key and native
 `pkg_add` authenticate the offline package closure. The repository records
 the exact archive hashes and the expected installed ShellCheck hash.
-Go 1.27.2 is the official OpenBSD arm64 release archive, pinned by its
+Go 1.27.5 is the official OpenBSD arm64 release archive, pinned by its
 published SHA-256. Gitleaks 8.30.1 is built natively from its exact Go module
 archive against the source's checked-in `go.sum` using a read-only module
 mirror. This profile keeps the guest offline during tooling setup and tests.

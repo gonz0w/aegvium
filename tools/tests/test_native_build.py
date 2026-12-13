@@ -261,12 +261,12 @@ class NativeBuildTests(unittest.TestCase):
             self.assertIn('sha256 -q /var/aegvium-lab-proxy',install);self.assertIn('f'*64,install)
 
     def test_connector_receipts_bind_source_compiler_target_and_identity(self):
-        valid = '\n'.join(('CBUILD\tos\tOpenBSD 7.9 amd64', 'CBUILD\tversion\tgo1.27.2',
+        valid = '\n'.join(('CBUILD\tos\tOpenBSD 7.9 amd64', 'CBUILD\tversion\tgo1.27.5',
                            'CBUILD\tcompiler\t'+'a'*64, 'CBUILD\tsource\t'+'b'*64,
                            'CBUILD\tuid\t32767', 'CBUILD\tbinary\t'+'c'*64))
         self.assertEqual(LAB.parse_connector_build(valid, 'b'*64, 'a'*64)['binary'], 'c'*64)
         for bad in (valid.replace('32767','0'),valid.replace('32767','88'),valid.replace('amd64','arm64'),
-                    valid.replace('go1.27.2','go1.27.0'),valid.replace('a'*64,'d'*64),valid.replace('b'*64,'d'*64),
+                    valid.replace('go1.27.5','go1.27.0'),valid.replace('a'*64,'d'*64),valid.replace('b'*64,'d'*64),
                     valid.replace('c'*64,'oops'),valid.rsplit('\n',1)[0],valid+'\nCBUILD\tuid\t32767'):
             with self.assertRaises(ValueError):LAB.parse_connector_build(bad,'b'*64,'a'*64)
 
@@ -284,7 +284,7 @@ class NativeBuildTests(unittest.TestCase):
                 self.assertFalse(any('cp /var/' in c for c in guest.commands))
 
     def test_connector_install_uses_only_admitted_native_output(self):
-        valid='\n'.join(('CBUILD\tos\tOpenBSD 7.9 amd64','CBUILD\tversion\tgo1.27.2','CBUILD\tcompiler\t'+'a'*64,'CBUILD\tsource\t'+'b'*64,'CBUILD\tuid\t32767','CBUILD\tbinary\t'+'c'*64))
+        valid='\n'.join(('CBUILD\tos\tOpenBSD 7.9 amd64','CBUILD\tversion\tgo1.27.5','CBUILD\tcompiler\t'+'a'*64,'CBUILD\tsource\t'+'b'*64,'CBUILD\tuid\t32767','CBUILD\tbinary\t'+'c'*64))
         with tempfile.TemporaryDirectory() as folder:
             work=Path(folder).resolve();asset=work/'asset';asset.write_bytes(b'fixture')
             inputs={'compiler':asset,'source':asset,'compiler_sha256':'a'*64,'source_sha256':'b'*64,'compiler_executable_sha256':'a'*64}

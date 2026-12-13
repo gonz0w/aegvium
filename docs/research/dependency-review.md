@@ -91,3 +91,36 @@ in the separate source-tagged frontend owner. The cached module was verified
 against signed retained Go sums with network disabled; the full BSD notice is
 retained separately from private Vect source notices. This is not an advisory or
 native qualification pass. The inspector C owner and its authority are unchanged.
+
+## Appliance toolchain and module refresh (2026-12-13)
+
+The OpenBSD amd64 service graph at `ec8ebbd` reported eight reachable standard
+library advisories and two additional imported-package findings. For #126,
+use Go 1.27.5 and update the existing appliance module requirements below.
+The [official release manifest](https://go.dev/dl/?mode=json&include=all)
+supplies the Darwin arm64 and OpenBSD amd64/arm64 hashes recorded in the
+[build pins](../../tools/research-pins.json) and
+[verification pins](../../tools/openbsd-verification-pins.json).
+
+| Go module | Previous | Selected | Upstream revision |
+| --- | --- | --- | --- |
+| golang.org/x/net | v0.60.0 | v0.64.0 | `65c284c7f939c05cc59a39ffb1ce2d420c74c273` |
+| golang.org/x/sys | v0.49.0 | v0.50.0 | `00227f1d192842e243cba7763c1f9a1fcb1c4344` |
+| golang.org/x/text | v0.42.0 | v0.44.0 | `6070ac32abcdd1670599eeb3ee4d513c8184a513` |
+| golang.org/x/sync | v0.23.0 | v0.25.0 | `1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105` |
+
+The x/net update selects compatible sys, text and sync versions. No new
+module path enters the appliance requirements. The [module sums](../../go.sum)
+include the corresponding build dependencies. Go checksum verification and
+`go mod verify` passed. The four modules retain byte-identical BSD license
+and patent files. Their respective SHA-256 digests are
+`911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad` and
+`96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc`.
+Package notices must follow the selected versions in the offline module cache.
+
+Refresh the offline SDK and module inputs together before native verification.
+Recheck the service graph and rebuild the payload on the same signed tree.
+Earlier native runs and the separate connector and companion research graphs
+retain their original identities. For rollback, restore the compiler pins,
+module files, native checks and notice list together, and keep the earlier
+candidate isolated with its outstanding advisories.
