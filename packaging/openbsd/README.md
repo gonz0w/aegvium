@@ -235,12 +235,18 @@ issue qualified restart. The guarded successor source consumes the existing qual
 provenance under both original namespace locks; no replacement PID/receipt
 authority is added. Actual native provenance and timing proof remain missing.
 
-The rc start source reads the explicit mode, starts S and waits a bounded12 polls
-for that owner's observation before starting the bundled frontend owner. It does
-not adopt/signal a PID after a failed partial start. No crash-restart loop is added.
-This source ordering has not run, and startup polls do not prove the mandatory
-four-second shutdown target; the one-way shared-epoch stop source includes notification time in that
-unqualified common budget, never fresh grace for either owner. The immutable S/frontend/service gates still refuse.
+The rc start callback reads the commissioned mode and polls each owner up to
+12 times. It checks the inspector again after the bundled frontend starts.
+OpenBSD 8.0's rc.subr startup timer signals direct children of the rc shell
+with ALRM when the timer exits. A foreground subshell runs the startup checks
+and returns their status before the timer is retired. This keeps both owners
+out of the rc shell's remaining child list. Each owner still waits for its
+own original child. Startup never adopts a PID or signals a partial launch.
+
+A successful start return alone cannot establish continued operation. Check
+both owner statuses again after rc exits, then exercise timed restart and
+shutdown. The four-second shutdown budget includes notification time for both
+owners. Only the offline fixture admits manual activation.
 
 
 The same existing frontend-owner executable also has the exact

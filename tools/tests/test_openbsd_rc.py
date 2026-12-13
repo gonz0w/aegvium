@@ -130,8 +130,14 @@ frontend_job() {
         return $?
     fi
     [[ $1 == prepare-successor-before && $2 == 12345 && $generation == 1 ]] || return 1
-    wait
-    [[ -f frontend.done.1 && -f inspector.done.1 ]] || return 1
+    # The initial owners outlive their launch shell. Wait for both
+    # explicit fixture completions before admitting the next generation.
+    local remaining=200
+    while [[ ! -f frontend.done.1 || ! -f inspector.done.1 ]]; do
+        (( remaining > 0 )) || return 1
+        (( remaining -= 1 ))
+        sleep 0.02
+    done
     : > joined.1
     generation=2
 }
@@ -146,6 +152,10 @@ answer() {
     esac
 }
 rc_start && rc_check || exit 2
+# rc.subr signals direct children when it retires its startup timer.
+# Neither long-lived owner may still be a job of the rc command shell.
+jobs -p > direct-jobs
+[[ ! -s direct-jobs ]] || exit 8
 rc_restart && rc_check || exit 3
 [[ $generation == 2 ]] || exit 4
 rc_stop && exit 5

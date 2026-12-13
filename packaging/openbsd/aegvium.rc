@@ -34,7 +34,10 @@ rc_check() {
 	esac
 }
 rc_start() {
-	start_owners any
+	# OpenBSD rc.subr sends ALRM to direct children of the rc shell
+	# when its start timer exits. Join the launch shell here so the
+	# owners are no longer direct children when rc_start returns.
+	( start_owners any )
 }
 start_owners() {
 	local mode
