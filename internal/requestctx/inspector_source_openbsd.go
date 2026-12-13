@@ -302,8 +302,8 @@ func (s *InspectorSource) PolicyPinSource() string {
 }
 
 // ConfirmPreparedSource must be called by the top startup owner AFTER engine
-// initialization. This bounded same-channel diagnostic cannot establish that
-// ordering itself, S identity, Ready, service availability, or cleanup.
+// initialization and both listener binds. This bounded same-channel diagnostic
+// cannot establish S identity, Ready, service availability, or cleanup.
 func (s *InspectorSource) ConfirmPreparedSource() (err error) {
 	if s == nil {
 		return errPair
@@ -322,7 +322,13 @@ func (s *InspectorSource) ConfirmPreparedSource() (err error) {
 			err = errPair
 		}
 	}()
-	if !s.prepared || s.uncertain || s.channel == nil || s.controlClaimed {
+	if !s.prepared || s.uncertain || s.channel == nil || s.controlClaimed ||
+		!s.networkClaimed || s.network == nil || s.network.owner != s {
+		return errPair
+	}
+	// Startup is still single-threaded. Neither accept loop has started.
+	listeners := s.network
+	if listeners.control == nil || listeners.data == nil || listeners.stopped || listeners.uncertain {
 		return errPair
 	}
 	frame := inspectorPreparedFrame(s.bootstrap.snapshot.tuple)

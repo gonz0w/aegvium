@@ -15,7 +15,7 @@ owner_running() {
 	[[ "${reply}" == "AGCTL1 $1 owned-running qualified=0" ]]
 }
 wait_owned() {
-	integer remaining=12
+	typeset -i remaining=12
 	while (( remaining > 0 )); do
 		owner_running "$1" && return 0
 		sleep 1
@@ -34,9 +34,12 @@ rc_check() {
 	esac
 }
 rc_start() {
+	start_owners any
+}
+start_owners() {
 	local mode
 	mode=$("${control}" mode 2>/dev/null) || return 1
-	case "${mode}" in external|bundled) ;; *) return 1 ;; esac
+	case "$1:${mode}" in any:external|any:bundled|bundled:bundled) ;; *) return 1 ;; esac
 	"${daemon}" >/dev/null 2>&1 &
 	# Never signal $! or adopt a PID after partial/uncertain startup.
 	wait_owned inspector || return 1
@@ -60,7 +63,8 @@ rc_restart() {
  # Scalar is timing data only; the source preparer validates canonical/range.
  case "${epoch}" in *[!0-9]*|'') return 1 ;; esac
  "${frontend}" prepare-successor-before "${epoch}" || return 1
- rc_start
+ # Never turn a bundled restart into an inspector-only start.
+ start_owners bundled
 }
 [[ $# == 1 ]] || exit 1
 case "$1" in

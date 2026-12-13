@@ -60,6 +60,11 @@ func (s *InspectorEngineSource) ServeDataSource(n *requestctx.SourceListeners) e
 		}
 		if err != nil {
 			<-s.owner.state.dataPrefixes
+			// Stop can race the gap between the loop check and reservation.
+			// No endpoint was accepted. Startup still requires the ACK result.
+			if err == ErrStopped {
+				return nil
+			}
 			return err
 		}
 		session, idle, err := n.AcceptDataSource()

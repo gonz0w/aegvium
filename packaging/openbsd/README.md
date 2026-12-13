@@ -182,7 +182,7 @@ persists the explicit nonsecret profile as `/etc/aegvium/frontend-mode`,
 root:wheel0600, exactly `bundled`+LF or `external`+LF. Absence is a refusal, never
 an implicit external mode. The six-member initial payload archive is unchanged.
 
-The client accepts only `mode` or `<inspector|frontend> <status|stop>`. It reads
+The client accepts `mode`, `stop-all` or `<inspector|frontend> <status|stop>`. It reads
 only the fixed profile, or opens one transient root-only Unix connection to the
 selected owner. Its immutable native gate is false before all file/socket effects.
 Each owner opens its own protected fixed endpoint and validates same-connection
@@ -219,8 +219,9 @@ crash/durability and successor admission remain native qualification work.
 
 
 Bundled rc restart source now invokes fixed `service stop-all`, then
-`frontend-owner prepare-successor-before <T0>`, then existing rc start. The scalar
-is bounded timing data, not an authority receipt. The normal successor acquires
+`frontend-owner prepare-successor-before <T0>`, then existing rc start. The start step reads the
+commissioned mode again and refuses a change away from bundled mode before
+starting either owner. The scalar supplies timing data only. The normal successor acquires
 both trusted clean histories before the conservative common shutdown cutoff,
 then performs separately bounded configuration preparation. It never infers
 physical cleanup from a stop reply, absent socket or parsed C alone. See

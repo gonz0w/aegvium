@@ -101,6 +101,16 @@ class OpenBSDPackageTests(unittest.TestCase):
         self.assertLess(native.index('dedicatedAccount(root)', first_write), place)
         self.assertNotIn('installBytes(root, dirs, "usr/local/libexec', native)
 
+    def test_inspector_binds_before_reporting_startup(self):
+        startup = (ROOT / 'internal/inspectorstartup/run_openbsd.go').read_text()
+        order = ['if !requestctx.SourceNetworkQualified()', 'PrepareInspectorSource()',
+                 'PrepareInspectorEngineSource(', 'PrepareNetworkSource()',
+                 'ConfirmPreparedSource()', 'ClaimControlSource()', 'ServeDataSource(']
+        positions = [startup.index(step) for step in order]
+        self.assertEqual(positions, sorted(positions))
+        network = (ROOT / 'internal/requestctx/network_source_openbsd.go').read_text()
+        self.assertIn('func SourceNetworkQualified() bool { return false }', network)
+
     def test_service_source_keeps_pending_stop_and_guarded_restart(self):
         client = (ROOT / 'internal/localcontrol/client_openbsd.go').read_text()
         self.assertIn('const nativeServiceQualified = false', client)

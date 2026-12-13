@@ -8,7 +8,6 @@ package inspectorstartup
 
 import (
 	"context"
-	"errors"
 	"io"
 	"sync/atomic"
 	"time"
@@ -17,7 +16,6 @@ import (
 	"github.com/gonz0w/aegvium/internal/requestctx"
 )
 
-var errStartup = errors.New("inspector startup unavailable")
 var process struct {
 	attempted atomic.Bool
 	pair      *requestctx.InspectorSource
@@ -51,11 +49,22 @@ func RunSource() (err error) {
 	if err != nil {
 		return errStartup
 	}
-	if process.pair.ConfirmPreparedSource() != nil {
+	// The supervisor can start the frontend as soon as it observes AGSTART.
+	// Bind both listeners before publishing that observation.
+	process.network, err = process.pair.PrepareNetworkSource()
+	// Keep the cleanup obligation across partial binds and failed confirmation.
+	// Consume it before the first close attempt, including on error or panic.
+	networkPending := process.network != nil
+	defer func() {
+		if networkPending {
+			_ = process.network.StopSource()
+			err = errStartup
+		}
+	}()
+	if err != nil || process.network == nil {
 		return errStartup
 	}
-	process.network, err = process.pair.PrepareNetworkSource()
-	if err != nil {
+	if process.pair.ConfirmPreparedSource() != nil {
 		return errStartup
 	}
 	process.control, err = process.pair.ClaimControlSource()
@@ -66,37 +75,16 @@ func RunSource() (err error) {
 	go func() { dataDone <- process.engine.ServeDataSource(process.network) }()
 	go func() { controlDone <- process.network.ServeControlSource() }()
 	go func() { retireDone <- process.engine.RetireControlSource(process.control) }()
-	var dataJoined, controlJoined bool
-	select {
-	case err = <-retireDone:
-	case <-dataDone:
-		dataJoined = true
-		err = errStartup
-	case <-controlDone:
-		controlJoined = true
-		err = errStartup
-	}
+	loops := loopResults{dataDone, controlDone, retireDone}
+	err = loops.first()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
 	process.engine.StopSource()
+	networkPending = false
 	if process.network.StopSource() != nil {
 		return errStartup
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	if !dataJoined {
-		select {
-		case <-dataDone:
-		case <-ctx.Done():
-			return errStartup
-		}
-	}
-	if !controlJoined {
-		select {
-		case <-controlDone:
-		case <-ctx.Done():
-			return errStartup
-		}
-	}
-	if process.engine.WaitDataSource(ctx) != nil {
+	if loops.join(ctx) != nil || process.engine.WaitDataSource(ctx) != nil {
 		return errStartup
 	}
 	return err

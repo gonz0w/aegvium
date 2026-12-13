@@ -12,10 +12,21 @@ tags `aegvium_transport_source,aegvium_engine_source,no_fs_access`. It consumes
 the actual inherited FD3 AGBOOT descriptor, loads fixed protected role-local
 materials, constructs the existing explicit-root TLS receiver, requires every
 route to select the actual pinned engine policy, constructs that engine and
-binds its single generation. It then writes AGSTART112 and transfers access to
+binds its single generation. Both CONTROL and DATA listeners must bind before
+AGSTART112 can let the supervisor report an owned inspector to rc.d. A partial
+bind or failed handoff closes the acquired listeners once. The inspector writes
+AGSTART112 and transfers access to
 the same retained control file to the existing Stop/retirement handler. There
 is no second FD owner, FileConn, duplicate, reopen or public material provider.
-Partial startup remains owned; neither engine Close nor an ACK proves cleanup.
+The parent retains responsibility for partial startup and physical cleanup.
+
+Retirement stops admission before it finishes writing the acknowledgement. The
+DATA loop can therefore finish first while idle or waiting for capacity. In
+that case the inspector still requires a successful retirement result. The
+listener joins and job drain share one three-second deadline from the first
+loop completion. An early CONTROL exit, failed acknowledgement or expired
+deadline fails shutdown. Only the original supervisor can observe child exit.
+These rules do not establish the whole-appliance four-second timing target.
 
 Role files are fixed below `/etc/aegvium/inspector`: `cert.pem`, `key.pem`,
 `server.der`, and `client-<configured lowercase SHA256>.der` for every configured
