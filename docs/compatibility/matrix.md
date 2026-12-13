@@ -20,4 +20,4 @@ The [A01a-P/1](../milestones/M2/A01a-pair-model.md) vectors check the original
 AGPAIR1 grammar, detached bytes and structural equality against the shared model.
 [AGPAIR2](../milestones/M2/AGPAIR2.md) has a separate profile and endpoint contract.
 Portable format checks do not establish TLS identity, freshness, readiness or traffic behavior.
-The advisory/security/traffic pause remains effective; those gates are unpassed.
+Track outstanding qualification separately under the [validation policy](../engineering/review.md#security-validation-output-and-access).

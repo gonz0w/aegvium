@@ -2,8 +2,9 @@
 
 Status: source implementation only. Default inspector and supervisor entries
 return77. The explicit source supervisor also refuses before signal setup, storage or launch through an immutable false gate. No source entry, credential reader, engine constructor, actual fork,
-pledge, signal or native operation was executed in this slice. Draft126's
-validation pause and mandatory four-second shutdown requirement remain.
+pledge, signal or native operation was executed in this slice. The
+[current validation policy](../../engineering/review.md#security-validation-output-and-access)
+applies. The four-second shutdown target still requires native evidence.
 
 ## Concrete executable composition
 

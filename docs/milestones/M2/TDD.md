@@ -3,8 +3,8 @@
 Status: **M2-H1/1 source-contract Test Design selected; cases not executed by this
 documentation change.** Broader M2/native acceptance remains proposed.
 Owner: Cam (`@gonz0w`). Date: 2026-10-19. [PRD](PRD.md), [EDD](EDD.md).
-Affected security/traffic/advisory validation is **paused/blocked**. This design
-does not authorize execution, resume a blocked profile or provide a workaround.
+Apply the [current validation policy](../../engineering/review.md#security-validation-output-and-access)
+to each check. Historical blocked results remain open until verified.
 
 ## Requirement to acceptance mapping
 

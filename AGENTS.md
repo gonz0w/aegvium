@@ -45,7 +45,7 @@ source, current work, canonical inputs and backing chains; no broad purge.
 Follow the authoritative [central delivery contract](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/backlog-delivery.md)
 and [rollout](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/backlog-delivery-rollout.md)
 at Suite-Standards `5b5a36ea63989357c62eba132bec6f59c9e4f1e3`.
-Product independence and installer ownership follow the [central boundary](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/standards.md#product-independence-and-bootweave-boundary). Product profiles, setup/commissioning code and Bootweave usage instructions stay in this repository; Bootweave is an external generic installer with no product dispatch or runtime dependency. Existing execution/authority and qualification holds remain.
+Product independence and installer ownership follow the [central boundary](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/standards.md#product-independence-and-bootweave-boundary). Product profiles, setup/commissioning code and Bootweave usage instructions stay in this repository; Bootweave is an external generic installer with no product dispatch or runtime dependency. Use the [validation policy](docs/engineering/review.md#security-validation-output-and-access) for current execution scope and evidence requirements.
 
 Adoption owner: delegated LAB product lane; [issue #128](https://github.com/gonz0w/aegvium/issues/128).
 
@@ -54,9 +54,12 @@ WIP:2 active batches per repo,1 per implementer; Blocked/Review count.
 Draft #126 incorporates the descriptor compatibility work from #125. Keep the
 original review history and unresolved verification requirements together.
 Bundled standalone frontend and bounded durable security-record source directions
-were adopted on 2026-10-23. Four-second qualification and activation remain held.
-The existing TLS, credential and native execution restrictions still apply.
-Checks/holds: make check lint secrets; targeted pure/intercepted tests, scoped vet and cross-builds. Full/native/engine campaigns and activation remain held; Actions/runners stay prohibited.
+were adopted on 2026-10-23. Run local `make verify` and applicable focused
+checks. Continue authorized defensive work and isolated OpenBSD lifecycle
+verification. Stop only the operation affected by a restriction and record
+its status. Keep native acceptance, the four-second shutdown requirement,
+credential handling and reviewed activation gates intact. Actions and runners
+stay prohibited.
 
 Local mapping: legacy Validation means source awaiting acceptance; issue text names
 Blocked reasons and it still counts as WIP. Inherited-WIP exception permits only

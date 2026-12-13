@@ -34,8 +34,8 @@ separate blocking gates. This proposal is not current runtime behavior.
 The separate [M2-C02 capacity owner](CAPACITY-OWNER.md) scopes ordinary effect-free
 bookkeeping for A01a's shared request/socket reservations, retirement and explicit
 release. It leaves the real peer, transport, attempt barrier, cancellation,
-transaction and shutdown/join integration unimplemented. It neither adopts the
-paused pair descriptor nor changes M2-H1/1 or the existing validation pause.
+transaction and shutdown/join integration unimplemented. The [pair descriptor](A01a-pair-model.md) has its own compatibility
+contract under M2-H1/1.
 
 The [A01a body owner](BODY-OWNER.md) now binds private C02 reservations to actual
 bounded Read/Close calls and detached memory-only body records. It retains charges
@@ -55,8 +55,9 @@ requested. Durable startup history and native containment remain separate gates.
 This paper packet uses canonical source
 `c080a869ac60b2844490e16532b5f3687f4e8b7e` and its linked historical receipts.
 It creates no keys, runtime configuration, service, installer or execution packet.
-Affected security, traffic and advisory validation remains **paused/blocked**.
-No test procedure below authorizes a run, retry, access expansion or workaround.
+Use the [current validation policy](../../engineering/review.md#security-validation-output-and-access)
+for permitted work. Earlier pauses and failed attempts describe those runs.
+This design grants no additional access or activation authority.
 
 ## Sequence and acceptance ownership
 
