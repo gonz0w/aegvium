@@ -14,7 +14,7 @@ import (
 )
 
 // Only the original-child wait and retirement paths run. The child reports
-// when its TERM handler is ready, then blocks on its private input pipe.
+// when its USR1 handler is ready, then blocks on its private input pipe.
 func TestNativeChildShutdownOutcome(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
@@ -22,6 +22,7 @@ func TestNativeChildShutdownOutcome(t *testing.T) {
 		exitCode    string
 	}{
 		{"requested", true, "0"},
+		{"requested-failure", true, "2"},
 		{"unsolicited-zero", false, "0"},
 		{"unsolicited-nonzero", false, "2"},
 		{"stop-after-queued-exit", false, "0"},
@@ -35,7 +36,7 @@ func TestNativeChildShutdownOutcome(t *testing.T) {
 			unix.CloseOnExec(q)
 			queue := os.NewFile(uintptr(q), "child-events")
 			defer queue.Close()
-			cmd := exec.Command("/bin/ksh", "-c", "trap 'exit 0' TERM; printf R; read -r line; exit "+tc.exitCode)
+			cmd := exec.Command("/bin/ksh", "-c", "trap 'exit "+tc.exitCode+"' USR1; printf R; read -r line; exit "+tc.exitCode)
 			input, err := cmd.StdinPipe()
 			if err != nil {
 				t.Fatal(err)
@@ -66,8 +67,11 @@ func TestNativeChildShutdownOutcome(t *testing.T) {
 				t.Fatal("child did not become ready", err)
 			}
 			if tc.requestStop {
-				if err := c.retire(); err != nil {
-					t.Fatalf("requested shutdown: %v", err)
+				err := c.retire()
+				if !c.finish || c.kill || c.retirement.origin.IsZero() ||
+					(tc.exitCode == "0" && err != nil) ||
+					(tc.exitCode != "0" && (err != ErrUnavailable || c.waitErr == nil)) {
+					t.Fatalf("requested shutdown: wait=%v retirement=%v", c.waitErr, err)
 				}
 			} else {
 				if err := input.Close(); err != nil {
@@ -88,7 +92,7 @@ func TestNativeChildShutdownOutcome(t *testing.T) {
 				} else {
 					err = c.waitOnce()
 				}
-				if err != ErrUnavailable || c.term || c.kill || !c.retirement.origin.IsZero() {
+				if err != ErrUnavailable || c.finish || c.kill || !c.retirement.origin.IsZero() {
 					t.Fatalf("unsolicited exit reported as requested: %v", err)
 				}
 			}

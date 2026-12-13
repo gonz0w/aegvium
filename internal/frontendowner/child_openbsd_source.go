@@ -17,16 +17,16 @@ import (
 )
 
 type originalChild struct {
-	cmd                  *exec.Cmd
-	queue                *heldFile
-	phase                childPhase
-	retirement           retirement
-	term, kill, exitSeen bool
-	uncertain, late      bool
-	startErr, waitErr    error
-	state                *os.ProcessState
-	frontend             *preparedFrontend
-	service              *localcontrol.Frontend
+	cmd                    *exec.Cmd
+	queue                  *heldFile
+	phase                  childPhase
+	retirement             retirement
+	finish, kill, exitSeen bool
+	uncertain, late        bool
+	startErr, waitErr      error
+	state                  *os.ProcessState
+	frontend               *preparedFrontend
+	service                *localcontrol.Frontend
 }
 
 // launchForeground is a private lifetime operation below the immutable false
@@ -137,11 +137,14 @@ func (c *originalChild) stop(kill bool) error {
 		c.kill = true
 		return c.cmd.Process.Signal(syscall.SIGKILL)
 	}
-	if c.term {
+	if c.finish {
 		return ErrUnavailable
 	}
-	c.term = true
-	return c.cmd.Process.Signal(syscall.SIGTERM)
+	c.finish = true
+	// HAProxy in foreground mode treats TERM as a hard, signalled exit.
+	// Request its graceful finish. Only a successful original-child wait
+	// counts as clean. The existing kill and overall deadlines still apply.
+	return c.cmd.Process.Signal(syscall.SIGUSR1)
 }
 
 func (c *originalChild) waitOnce() error {
@@ -168,7 +171,7 @@ func (c *originalChild) waitOnce() error {
 		c.late = true
 	}
 	// An unsolicited exit is a service failure even if the child exited zero.
-	if c.retirement.origin.IsZero() || c.waitErr != nil || c.uncertain || c.late {
+	if !c.finish || c.retirement.origin.IsZero() || c.waitErr != nil || c.uncertain || c.late {
 		return ErrUnavailable
 	}
 	return nil
@@ -225,7 +228,7 @@ func (c *originalChild) retire() error {
 	}
 	c.retirement.begin(time.Now())
 	c.pollRetiringService()
-	if !c.term && !c.retirement.killDue(time.Now()) {
+	if !c.finish && !c.retirement.killDue(time.Now()) {
 		if e := c.stop(false); e != nil {
 			c.uncertain = true
 		}

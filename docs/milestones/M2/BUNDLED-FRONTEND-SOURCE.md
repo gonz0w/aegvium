@@ -141,8 +141,12 @@ Only that private successful operation permits the next source step: fixed
 as fd3. No raw configuration/argv/PID, shell, daemon/master-worker mode, reload,
 foreign process or direct application destination is accepted. The actual
 successful Cmd.Process is the sole child origin; private kqueue NOTE_EXIT precedes
-the one consuming Wait. Stop withdraws local preparation before at most one TERM
-and one KILL. Signal rights are sealed before Wait and never reconstructed after
+the one consuming Wait. Stop withdraws local preparation before at most one
+[HAProxy graceful stop](https://docs.haproxy.org/3.2/management.html#4)
+(SIGUSR1) and one KILL. TERM terminates foreground HAProxy by signal on the
+tested OpenBSD package, which fails the required successful wait. Requesting
+a graceful stop preserves the original two-second escalation and four-second
+total deadlines. Signal rights are sealed before Wait and never reconstructed after
 loss. The original retirement deadline is not renewed by errors. Expiry or any
 unknown cleanup retains the owner/U/lock and blocks replacement. No state or log
 I/O participates in active stop/wait. Actual blocking calls, helper loss and the
@@ -197,3 +201,48 @@ required security audit stream or its selected clean-boundary retention policy.
 | `internal/startupowner/history_openbsd_source.go` | `f33c926bc27d63664293b688cf4f0b07dd2b476a845220b2b8d4b3c144301b15` |
 | `internal/startupowner/frontend_openbsd_source.go` | `b456368bf4191b59b6bbf50339f6092b743d13f98c141994b3cd42bc3b9e4145` |
 | `internal/startupowner/child_openbsd_source.go` | `96878408e5bcbe69f1bcb32ea5c7eae46be6772c391ab84cbc05a9bb04d9d225` |
+
+## Diskless joint shutdown check
+
+Use the [native pair driver](../../../tools/tests/fixtures/pair-shutdown-openbsd.c)
+only in a fresh stock OpenBSD 8.0 amd64 RAMDISK_CD guest with no network,
+hard disks or writable media. A failed run discards the guest. No PID is
+adopted. The driver refuses installed roots. The frontend uses an isolated
+Unix socket with no backend. No request traffic, backend or TLS inputs are
+needed. The inspector constructs the pinned Coraza and CRS engine.
+
+Build from a clean tree with the pinned Go SDK, offline module cache,
+`CGO_ENABLED=0 GOOS=openbsd GOARCH=amd64` and a fresh output directory.
+Use the OpenBSD 8.0 compiler or matching target headers, startup objects and
+libc for the C driver.
+
+```sh
+go test -c -trimpath -ldflags="-s -w" -o "$out/inspector.test" \
+  -tags aegvium_transport_source,aegvium_engine_source,no_fs_access,aegvium_native_pair_test ./internal/bodyowner
+go test -c -trimpath -ldflags="-s -w" -o "$out/frontend.test" \
+  -tags aegvium_frontend_source,aegvium_native_pair_test,aegvium_native_child_test ./internal/frontendowner
+d=internal/inspectorowner
+cc -O2 -Wall -Wextra -Werror -I"$d" "$d/controller.c" "$d/control_frame.c" \
+  "$d/launch_source_openbsd.c" tools/tests/fixtures/pair-shutdown-openbsd.c -o "$out/pair"
+```
+
+Stage those three executables and [pair.cfg](../../../tools/tests/fixtures/pair.cfg)
+in `/usr/local` on the read-only fixture CD. Supply the stock runtime libraries
+and loader under `/usr`, the signed HAProxy 3.2.25 executable at its package
+path and PCRE2 10.48 libraries. Mount that CD read-only at `/usr` in the
+installer shell. Set the data limit to 786432 KiB and descriptor limit to
+256. Run `/usr/local/frontend.test -test.run '^TestNativeChildShutdownOutcome$'`
+and `/usr/local/pair`. Keep their statuses separate. The driver drops groups
+and sets distinct unprivileged UIDs before running the two Go test binaries.
+Their inherited socket pairs are test channels only.
+
+The driver waits for engine construction and for the real proxy to accept and
+close a connection. One monotonic interval begins before notifying either
+owner and ends after both successful waits and control closes. The frontend
+must reap the original foreground HAProxy without escalation. The inspector
+must acknowledge retirement, drain and exit successfully. Reject any failed
+exit, missing evidence, watchdog expiry or elapsed time of 4000 ms or more.
+Record the signed head, tree, media and executable hashes and the measured
+interval. This measures idle shutdown only. It excludes the installed service
+entry points, production bootstrapping, active requests, protected history
+settlement and restart. Keep their acceptance requirements separate.
