@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /* Included only in explicit AEG_INSPECTOR_SOURCE builds. It owns the actual
  * fork receipt and private parent endpoint; no supplied PID/FD/provider exists.
- * The fixed source caller remains below an immutable false qualification gate. */
+ * The fixed source caller remains below the package and topology checks. */
 #include "launch_source_os.h"
 #include "control_frame.h"
 #include <errno.h>

@@ -2,8 +2,8 @@
 
 // SPDX-License-Identifier: BSD-3-Clause
 // Package inspectorstartup composes one real inspector startup. This source
-// entry composes policy, pairing, DATA and retirement ownership. The immutable
-// false qualification gate refuses before any credential/engine/network effect.
+// entry composes policy, pairing, DATA and retirement ownership. Only the isolated
+// amd64 lifecycle package permits the fixed loopback profile.
 package inspectorstartup
 
 import (
@@ -27,7 +27,7 @@ var process struct {
 // RunSource has no material, descriptor, process or provider arguments. It is
 // reachable only in the explicit source build, never an installed/default run.
 func RunSource() (err error) {
-	if !requestctx.SourceNetworkQualified() {
+	if !requestctx.SourceNetworkPermitted() {
 		return errStartup
 	}
 	if !process.attempted.CompareAndSwap(false, true) {

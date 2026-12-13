@@ -29,7 +29,7 @@ type originalChild struct {
 	service                *localcontrol.Frontend
 }
 
-// launchForeground is a private lifetime operation below the immutable false
+// launchForeground is a private lifetime operation below the package
 // native gate, not an admission API. It requires the same protected config,
 // consumed generation and completed control operation. Per-request DATA/backend
 // admission still belongs to Aeg; native qualification remains mandatory.

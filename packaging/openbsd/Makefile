@@ -19,6 +19,19 @@ all:
 
 # No fetch, install, signing, service, credential, target-image or cleanup target.
 # Run only in an independently authenticated fresh source/build environment.
+EXTRA_TAGS=
+EXTRA_CFLAGS=
+.if make(offline33-package)
+PACKAGE= aegvium-offline-0.0.0
+EXTRA_TAGS= ,aegvium_offline33
+EXTRA_CFLAGS= -DAEG_OFFLINE_33
+.if ${MACHINE_ARCH} != "amd64" || make(source-package)
+.error offline33-package requires a separate amd64 build
+.endif
+.endif
+
+offline33-package: source-package
+
 source-package:
 	@test "$$(uname -s)" = OpenBSD && test "$$(uname -r)" = 8.0
 	@test "$$(id -u)" != 0
@@ -31,11 +44,11 @@ source-package:
 	install -d -m 0755 '${STAGE}/usr/local/libexec/aegvium' '${STAGE}/usr/local/share/aegvium' '${STAGE}/usr/local/share/doc/aegvium'
 	${GO_BUILD_ENV} go env GOROOT > '${WORK}/build.goroot'
 	${GO_BUILD_ENV} go env GOMODCACHE > '${WORK}/build.modcache'
-	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags 'aegvium_transport_source,aegvium_engine_source,no_fs_access' -o '${STAGE}/usr/local/libexec/aegvium/inspector' ./cmd/aegvium-inspector
-	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags aegvium_frontend_source -o '${STAGE}/usr/local/libexec/aegvium/frontend-owner' ./cmd/aegvium-frontend-owner
-	cd '${ROOT}' && ${COMMISSION_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags aegvium_commission_source -o '${STAGE}/usr/local/libexec/aegvium/commission' ./cmd/aegvium-commission
-	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags aegvium_service_source -o '${STAGE}/usr/local/libexec/aegvium/service' ./cmd/aegvium-service
-	cd '${ROOT}' && cc -std=c11 -Wall -Wextra -Werror -pedantic -DAEG_INSPECTOR_SOURCE -Iinternal/inspectorowner cmd/aegvium-supervisor/main.c internal/inspectorowner/controller.c internal/inspectorowner/control_frame.c internal/inspectorowner/launch_storage.c internal/inspectorowner/storage_openbsd.c internal/inspectorowner/native_construction.c internal/inspectorowner/native_openbsd.c internal/inspectorowner/launch_source_openbsd.c internal/inspectorowner/service_control.c -o '${STAGE}/usr/local/libexec/aegvium/supervisor'
+	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags 'aegvium_transport_source,aegvium_engine_source,no_fs_access${EXTRA_TAGS}' -o '${STAGE}/usr/local/libexec/aegvium/inspector' ./cmd/aegvium-inspector
+	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags 'aegvium_frontend_source${EXTRA_TAGS}' -o '${STAGE}/usr/local/libexec/aegvium/frontend-owner' ./cmd/aegvium-frontend-owner
+	cd '${ROOT}' && ${COMMISSION_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags 'aegvium_commission_source${EXTRA_TAGS}' -o '${STAGE}/usr/local/libexec/aegvium/commission' ./cmd/aegvium-commission
+	cd '${ROOT}' && ${GO_BUILD_ENV} go build -mod=readonly -p=2 -buildvcs=false -trimpath -tags 'aegvium_service_source${EXTRA_TAGS}' -o '${STAGE}/usr/local/libexec/aegvium/service' ./cmd/aegvium-service
+	cd '${ROOT}' && cc -std=c11 -Wall -Wextra -Werror -pedantic -DAEG_INSPECTOR_SOURCE ${EXTRA_CFLAGS} -Iinternal/inspectorowner cmd/aegvium-supervisor/main.c internal/inspectorowner/controller.c internal/inspectorowner/control_frame.c internal/inspectorowner/launch_storage.c internal/inspectorowner/storage_openbsd.c internal/inspectorowner/native_construction.c internal/inspectorowner/native_openbsd.c internal/inspectorowner/launch_source_openbsd.c internal/inspectorowner/service_control.c -o '${STAGE}/usr/local/libexec/aegvium/supervisor'
 	chmod 0555 '${STAGE}/usr/local/libexec/aegvium/inspector' '${STAGE}/usr/local/libexec/aegvium/supervisor' '${STAGE}/usr/local/libexec/aegvium/frontend-owner' '${STAGE}/usr/local/libexec/aegvium/commission' '${STAGE}/usr/local/libexec/aegvium/service'
 	{ set -eu; printf 'AEGBIN1\n'; for name in inspector supervisor frontend-owner; do file='${STAGE}/usr/local/libexec/aegvium/'$$name; size=$$(stat -f %z "$$file") || exit 77; limit=67108864; [ "$$name" != supervisor ] || limit=1048576; { [ "$$size" -ge 1 ] && [ "$$size" -le "$$limit" ]; } || exit 77; digest=$$(sha256 -q "$$file") || exit 77; [ "$${#digest}" -eq 64 ] || exit 77; case "$$digest" in *[!0-9a-f]*) exit 77 ;; esac; printf '%s %s %s\n' "$$name" "$$size" "$$digest"; done; } > '${STAGE}/usr/local/share/aegvium/package.images'
 	chmod 0444 '${STAGE}/usr/local/share/aegvium/package.images'

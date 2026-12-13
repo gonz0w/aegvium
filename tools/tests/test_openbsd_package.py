@@ -123,19 +123,35 @@ class OpenBSDPackageTests(unittest.TestCase):
         self.assertLess(native.index('dedicatedAccount(root)', first_write), place)
         self.assertNotIn('installBytes(root, dirs, "usr/local/libexec', native)
 
+    def test_disposable_activation_is_separate_from_the_regular_package(self):
+        recipe = (ROOT / "packaging/openbsd/Makefile").read_text()
+        self.assertIn("EXTRA_TAGS=\nEXTRA_CFLAGS=\n.if make(offline33-package)", recipe)
+        self.assertIn("PACKAGE= aegvium-offline-0.0.0", recipe)
+        self.assertEqual(recipe.count("${EXTRA_TAGS}"), 4)
+        self.assertIn("-DAEG_INSPECTOR_SOURCE ${EXTRA_CFLAGS}", recipe)
+        for name, gate, enabled in (("disabled", "!aegvium_offline33 || !openbsd || !amd64", "false"),
+                                    ("enabled", "openbsd && amd64 && aegvium_offline33", "true")):
+            source = (ROOT / f"internal/offline33/{name}.go").read_text()
+            self.assertTrue(source.startswith("//go:build " + gate + "\n"))
+            self.assertIn("const Enabled = " + enabled, source)
+        main = (ROOT / "cmd/aegvium-supervisor/main.c").read_text()
+        self.assertLess(main.index("!aeg_supervisor_source_permitted()"), main.index("aeg_service_prepare()"))
+        self.assertIn("getifaddrs(&list)", main)
+        self.assertIn("return allowed && loopback", main)
+
     def test_inspector_binds_before_reporting_startup(self):
         startup = (ROOT / 'internal/inspectorstartup/run_openbsd.go').read_text()
-        order = ['if !requestctx.SourceNetworkQualified()', 'PrepareInspectorSource()',
+        order = ['if !requestctx.SourceNetworkPermitted()', 'PrepareInspectorSource()',
                  'PrepareInspectorEngineSource(', 'PrepareNetworkSource()',
                  'ConfirmPreparedSource()', 'ClaimControlSource()', 'ServeDataSource(']
         positions = [startup.index(step) for step in order]
         self.assertEqual(positions, sorted(positions))
         network = (ROOT / 'internal/requestctx/network_source_openbsd.go').read_text()
-        self.assertIn('func SourceNetworkQualified() bool { return false }', network)
+        self.assertIn('func SourceNetworkPermitted() bool { return offline33.Enabled }', network)
 
     def test_service_source_keeps_pending_stop_and_guarded_restart(self):
         client = (ROOT / 'internal/localcontrol/client_openbsd.go').read_text()
-        self.assertIn('const nativeServiceQualified = false', client)
+        self.assertIn('const nativeServicePermitted = offline33.Enabled', client)
         rc = (ROOT / 'packaging/openbsd/aegvium.rc').read_text()
         self.assertIn('"${control}" stop-all', rc)
         self.assertIn('prepare-successor-before "${epoch}"', rc)

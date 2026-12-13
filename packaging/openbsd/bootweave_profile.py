@@ -7,6 +7,7 @@ import re
 import tarfile
 
 PRODUCT = "aegvium-0.0.0.tgz"
+OFFLINE_PRODUCT = "aegvium-offline-0.0.0.tgz"
 COMMISSION = "/usr/local/libexec/aegvium/commission"
 PREFIX = "aegvium.install"
 DIRECTORIES = (PREFIX, PREFIX + "/roles", PREFIX + "/frontend")
@@ -41,7 +42,7 @@ def bundled_inputs(instance):
             raise ValueError("invalid bundled input size")
 
 
-def bundled_site(packages, expected, *, consumer_key, commission_sha256, instance):
+def bundled_site(packages, expected, *, consumer_key, commission_sha256, instance, offline33=False):
     """Return private site80.tgz bytes. The caller authenticates and signs media.
 
     Supply the merged BootWeave source on the build host's Python import path.
@@ -55,10 +56,13 @@ def bundled_site(packages, expected, *, consumer_key, commission_sha256, instanc
     bundled_inputs(instance)
     if consumer_key is None:
         raise ValueError("consumer package trust required")
-    authority = {name: "consumer" if name == PRODUCT else "openbsd" for name in packages}
-    setup = {"package": PRODUCT, "path": COMMISSION, "arguments": [], "sha256": commission_sha256}
+    product = OFFLINE_PRODUCT if offline33 else PRODUCT
+    if product not in packages or {PRODUCT, OFFLINE_PRODUCT} <= packages.keys():
+        raise ValueError("ambiguous or missing product")
+    authority = {name: "consumer" if name == product else "openbsd" for name in packages}
+    setup = {"package": product, "path": COMMISSION, "arguments": [], "sha256": commission_sha256}
     generic, _ = site_set(packages, expected, authority, architecture="amd64",
-                          root_package=PRODUCT, setup=setup, consumer_key=consumer_key)
+                          root_package=product, setup=setup, consumer_key=consumer_key)
     output = io.BytesIO()
     with tarfile.open(fileobj=io.BytesIO(generic), mode="r:gz") as base, \
             gzip.GzipFile(fileobj=output, mode="wb", mtime=0, filename="") as compressed, \

@@ -40,7 +40,7 @@ int aeg_start_exec(void) {
     char *const argv[]={"/usr/local/libexec/aegvium/inspector",NULL};
     char *const envp[]={NULL};
     /* Approved DATA SOURCE requires fixed numeric listeners/backend TLS. The
-     * network qualification gate in I still refuses before any initialization.
+     * inspector permits only the separately built fixed loopback profile.
      * No dns/proc/id/fdpass or further exec survives this one fixed exec.
      * Actual loader/runtime/pledge/isolation closure remains unqualified. */
     if (pledge("stdio rpath inet prot_exec exec","stdio rpath inet prot_exec")!=0) return -1;

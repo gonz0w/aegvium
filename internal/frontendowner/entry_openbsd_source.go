@@ -7,14 +7,15 @@ import (
 	"context"
 	"os/signal"
 	"syscall"
+
+	"github.com/gonz0w/aegvium/internal/offline33"
 )
 
-// No argument, environment, receipt, FD or test provider can enable this gate.
-// Exact package/loader/material/resource/native acceptance remains unavailable.
-const nativeFrontendQualified = false
+// Only the separately built loopback fixture admits start and timed restart.
+const nativeFrontendPermitted = offline33.Enabled
 
 func runQualifiedSource() error {
-	if !nativeFrontendQualified {
+	if !nativeFrontendPermitted {
 		return ErrUnavailable
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)

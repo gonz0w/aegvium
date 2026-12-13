@@ -12,6 +12,7 @@ import (
 	"github.com/gonz0w/aegvium/internal/commission"
 	"github.com/gonz0w/aegvium/internal/frontendconfig"
 	"github.com/gonz0w/aegvium/internal/frontendowner"
+	"github.com/gonz0w/aegvium/internal/offline33"
 )
 
 type frontendPlacement struct {
@@ -43,6 +44,9 @@ func prepareFrontend(root *os.Root, dirs map[string]*os.File, descriptor, mode [
 	var zero frontendPlacement
 	switch string(mode) {
 	case "external\n":
+		if offline33.Enabled {
+			return zero, errPlacement
+		}
 		// Explicitly selected external frontend; never ignore a requested bundle.
 		if _, err := root.Lstat("aegvium.install/frontend"); !os.IsNotExist(err) {
 			return zero, errPlacement
@@ -134,6 +138,9 @@ func checkFrontendAccount(root *os.Root) error {
 func placePreparedFrontend(root *os.Root, dirs map[string]*os.File, descriptor []byte, input frontendPlacement) error {
 	switch string(input.mode) {
 	case "external\n":
+		if offline33.Enabled {
+			return errPlacement
+		}
 		if _, err := root.Lstat("aegvium.install/frontend"); !os.IsNotExist(err) {
 			return errPlacement
 		}

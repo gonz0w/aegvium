@@ -8,8 +8,8 @@ import (
 	"os"
 )
 
-// The immutable source entry still refuses before all privileged/file/TLS/child
-// operations. Source composition is not admission and has no enable argument.
+// The default entry refuses. Only the isolated build admits the fixed
+// loopback operations. No command-line argument enables the profile.
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "prepare-successor-before" {
 		if frontendowner.PrepareSuccessorBeforeSource(os.Args[2]) != nil {

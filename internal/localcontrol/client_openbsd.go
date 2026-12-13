@@ -7,10 +7,11 @@ import (
 	"bytes"
 	"time"
 
+	"github.com/gonz0w/aegvium/internal/offline33"
 	"golang.org/x/sys/unix"
 )
 
-const nativeServiceQualified = false
+const nativeServicePermitted = offline33.Enabled
 const inspectorPath = directory + "/inspector.sock"
 
 var clientAttempted bool
@@ -19,7 +20,7 @@ var retainedClientFD = -1
 // ModeSource reads only the fixed commissioned nonsecret profile. It neither
 // infers a profile from absent files nor changes any owner or service state.
 func ModeSource() (string, error) {
-	if !nativeServiceQualified || clientAttempted || !root() {
+	if !nativeServicePermitted || clientAttempted || !root() {
 		return "", ErrUnavailable
 	}
 	clientAttempted = true
@@ -59,16 +60,16 @@ func readMode() (mode string, out error) {
 		unix.Fstat(fd, &after) != nil || unix.Lstat(path, &named) != nil || !modeFacts(before, after) || !modeFacts(before, named) {
 		return "", ErrUnavailable
 	}
-	if string(a[:n]) != "bundled\n" && string(a[:n]) != "external\n" {
+	if string(a[:n]) != "bundled\n" {
 		return "", ErrUnavailable
 	}
 	return string(a[:n]), nil
 }
 
-// QuerySource cannot enable operations; its entry gate is immutable false.
+// QuerySource cannot enable operations; the build must select the lab profile.
 // A STOP reply is only cancellation acceptance and NEVER successful retirement.
 func QuerySource(owner, verb string) (string, error) {
-	if !nativeServiceQualified {
+	if !nativeServicePermitted {
 		return "", ErrUnavailable
 	}
 	return query(owner, verb)
@@ -91,7 +92,7 @@ func query(owner, verb string) (string, error) {
 // StopAllSource submits both selected one-way commands before cleanup waiting.
 // The returned scalar is timing data only, not an ACK or reclamation proof.
 func StopAllSource() (int64, error) {
-	if !nativeServiceQualified || clientAttempted || !root() || !namespace() {
+	if !nativeServicePermitted || clientAttempted || !root() || !namespace() {
 		return 0, ErrUnavailable
 	}
 	clientAttempted = true

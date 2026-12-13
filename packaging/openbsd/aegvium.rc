@@ -1,6 +1,6 @@
 #!/bin/ksh
 # SPDX-License-Identifier: BSD-3-Clause
-# Source only; immutable executable gates prevent actual startup/control.
+# Only the separately built offline fixture permits manual startup/control.
 daemon="/usr/local/libexec/aegvium/supervisor"
 control="/usr/local/libexec/aegvium/service"
 frontend="/usr/local/libexec/aegvium/frontend-owner"

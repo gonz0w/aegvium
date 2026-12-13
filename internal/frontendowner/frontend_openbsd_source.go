@@ -21,7 +21,7 @@ type preparedFrontend struct {
 	matched   bool
 }
 
-// prepareFrontend is private source below the immutable false native gate. It
+// prepareFrontend is private source below the package gate. It
 // cannot grant native authority and admits no caller receipt.
 func (h *history) prepareFrontend(ctx context.Context) error {
 	if ctx == nil || ctx.Err() != nil || !h.live() || !h.consumed || h.uncertain || h.frontend != nil || !dataProfileRecord(h.record[:]) {
@@ -111,7 +111,7 @@ func (h *history) frontendLive() bool {
 	return f != nil && f.matched && !f.withdrawn && f.context != nil && f.context.Err() == nil && f.config != nil && f.config.fd() >= 3
 }
 
-// Full source composition below the immutable false native entry gate. The actual
+// Full source composition below the package entry gate. The actual
 // Aeg DATA receiver owns the final per-request generation/backend barrier.
 func runPreparedSource(ctx context.Context) (out error) {
 	if ctx == nil || ctx.Err() != nil {

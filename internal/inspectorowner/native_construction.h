@@ -21,9 +21,12 @@ int aeg_native_parent_prepare(void);
 int aeg_native_child_prepare(uid_t, gid_t);
 struct aeg_native_view aeg_native_get_view(void);
 #ifdef AEG_INSPECTOR_SOURCE
-/* Fixed source entry only; no supplied PID/FD or positive qualification input.
- * Source operations are below the immutable false supervisor entry gate. */
-static inline bool aeg_supervisor_source_qualified(void) { return false; }
+/* No runtime switch. Only the separate amd64 lab build can attempt startup. */
+#if defined(AEG_OFFLINE_33) && defined(__OpenBSD__) && defined(__amd64__)
+bool aeg_supervisor_source_permitted(void);
+#else
+static inline bool aeg_supervisor_source_permitted(void) { return false; }
+#endif
 int aeg_native_spawn_source(void);
 int aeg_native_prepared_source(void);
 int aeg_native_wait_source(void);

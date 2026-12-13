@@ -12,6 +12,38 @@ int main(void) { return 77; } /* Installed/default entry remains closed. */
 #include <signal.h>
 #include <stdbool.h>
 
+#if defined(AEG_OFFLINE_33) && defined(__OpenBSD__) && defined(__amd64__)
+#include <sys/utsname.h>
+#include <ifaddrs.h>
+#include <string.h>
+#include <unistd.h>
+
+/* Check before opening control or consuming startup history. Socket addresses
+ * are independently restricted by both Go owners even if topology changes. */
+bool
+aeg_supervisor_source_permitted(void)
+{
+    struct utsname os;
+    struct ifaddrs *list, *item;
+    bool loopback = false, allowed = true;
+
+    if (getuid() != 0 || geteuid() != 0 || uname(&os) != 0 ||
+        strcmp(os.release, "8.0") != 0 || getifaddrs(&list) != 0)
+        return false;
+    for (item = list; item != NULL; item = item->ifa_next) {
+        if (item->ifa_name == NULL)
+            allowed = false;
+        else if (strcmp(item->ifa_name, "lo0") == 0)
+            loopback = true;
+        else if (strcmp(item->ifa_name, "enc0") != 0 &&
+            strcmp(item->ifa_name, "pflog0") != 0)
+            allowed = false;
+    }
+    freeifaddrs(list);
+    return allowed && loopback;
+}
+#endif
+
 static volatile sig_atomic_t stopping;
 static void stop_handler(int signal_number) { (void)signal_number; stopping=1; }
 
@@ -22,7 +54,7 @@ int main(int argc,char **argv) {
     int rc, closed, settled, control_closed;
     bool requested=false;
     (void)argv;
-    if (argc!=1 || !aeg_supervisor_source_qualified()) return 77;
+    if (argc!=1 || !aeg_supervisor_source_permitted()) return 77;
     action.sa_handler=stop_handler;
     if (sigemptyset(&action.sa_mask)!=0 || sigaction(SIGTERM,&action,NULL)!=0 ||
         sigaction(SIGINT,&action,NULL)!=0) return 77;

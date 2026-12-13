@@ -4,7 +4,43 @@ Partial source delivery for [#23](https://github.com/gonz0w/aegvium/issues/23),
 [#31](https://github.com/gonz0w/aegvium/issues/31) and
 [#32](https://github.com/gonz0w/aegvium/issues/32). BootWeave supplies the installer. Aegvium tracks installed commissioning and service lifecycle evidence in [#33](https://github.com/gonz0w/aegvium/issues/33).
 
-## Package recipe
+## Disposable #33 lifecycle package
+
+`make offline33-package` is a separate OpenBSD 8.0 amd64 test build. It
+selects `aegvium_offline33` for all four Go commands and `AEG_OFFLINE_33`
+for the supervisor. Only this target emits `aegvium-offline-0.0.0.tgz`.
+Use a clean source directory for each build. The default target and the
+regular `source-package` service entry points remain closed. No environment
+variable, installed file, command-line argument or peer message can activate
+a regular package. This experiment does not qualify production service.
+
+Use a fresh isolated VM without NICs, shared directories or other writable
+disks. The supervisor checks the release, root identity and interface names
+before it opens local control or consumes history. It requires lo0 and rejects
+interfaces other than lo0, enc0 and pflog0. The only accepted commissioning
+mode is bundled. The frontend compiler, inspector and backend parser pin
+one route to IPv4 loopback. The frontend listens on 18443, CONTROL on 19443
+and DATA on 19444. The synthetic backend address is 127.0.0.1 port 19445.
+Keep the backend absent for lifecycle checks. There is no auto-start, PF
+change, provisioning of live clients or connection to a real application.
+
+Use `bundled_site(..., offline33=True)` with only that product package and
+its authenticated stock closure. Sign the product and companion manifest
+with a disposable lab identity. Keep the per-instance media private. Check
+the signed site and boot ramdisk pins against the finished image and review
+the exact image and fresh target before partitioning. BootWeave owns the
+installation. Detach both media before the first installed boot.
+
+Manually check the installed mode, start, both owner statuses, timed bundled
+restart and shutdown on the same commissioned disk. The untimed successor
+command stays disabled. Preserve original-child waits and the common
+four-second cutoff. A pending STOP reply alone does not establish cleanup.
+Keep failures and discard the isolated VM after evidence review. Rollback
+uses fresh media and a new target, never an in-place history reset. The
+idle component test and this package build cannot establish installed
+lifecycle behavior or traffic handling.
+
+## Regular package recipe
 
 `make source-package` is a fixed **native OpenBSD8.0** recipe for amd64/arm64.
 Its default target refuses77. It requires a new private `.source-package`,
@@ -174,7 +210,7 @@ recipe/commission body closes an internally owned implementation gap; it provide
 none of that native qualification and does not activate a service.
 
 
-## Local service-control source
+## Regular package service controls
 
 The packaged `/etc/rc.d/aegvium`0555 and `/usr/local/libexec/aegvium/service`0555
 connect fixed start/status/stop source paths in the existing owners. Commissioning

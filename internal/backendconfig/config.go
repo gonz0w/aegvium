@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"strings"
 
+	"github.com/gonz0w/aegvium/internal/offline33"
 	"github.com/gonz0w/aegvium/internal/pairmodel"
 )
 
@@ -136,6 +137,9 @@ func Parse(input, descriptor []byte) (Config, error) {
 			return zero, ErrConfig
 		}
 		entry.Address = netip.AddrPortFrom(address, uint16(port))
+		if offline33.Enabled && (count != 1 || entry.Address.String() != offline33.Backend) {
+			return zero, ErrConfig
+		}
 		entry.ServerName = r.text(r.u16(), 253)
 		copy(entry.ServerAnchor[:], r.take(32))
 		if r.bad || entry.ID != p.Routes[i].ID || !dns(entry.ServerName) || roles[entry.ServerName] || entry.ServerName == c.ClientRole {

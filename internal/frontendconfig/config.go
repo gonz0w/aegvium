@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gonz0w/aegvium/internal/offline33"
 	"github.com/gonz0w/aegvium/internal/pairmodel"
 )
 
@@ -43,6 +44,10 @@ func Compile(descriptor []byte, role, listen string) (Candidate, error) {
 		return Candidate{}, ErrInput
 	}
 	first := projection.Routes[0]
+	if offline33.Enabled && (len(projection.Routes) != 1 || listen != offline33.Frontend ||
+		!offline33.Pair(first.InspectorAddress, first.InspectorPort, first.DataAddress, first.DataPort)) {
+		return Candidate{}, ErrInput
+	}
 	for _, r := range projection.Routes {
 		allowed := false
 		for _, peer := range r.FrontendPeers {
@@ -66,8 +71,12 @@ func Compile(descriptor []byte, role, listen string) (Candidate, error) {
 		return Candidate{}, ErrInput
 	}
 	var out strings.Builder
-	out.WriteString(`# Unqualified Aegvium standalone source; installed activation remains refused.
-global
+	if offline33.Enabled {
+		out.WriteString("# Aegvium disposable loopback check only.\n")
+	} else {
+		out.WriteString("# Unqualified Aegvium standalone source; installed activation remains refused.\n")
+	}
+	out.WriteString(`global
   user _haproxy
   group _haproxy
   chroot /var/empty

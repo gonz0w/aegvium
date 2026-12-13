@@ -45,13 +45,11 @@ type successor struct {
 var retainedSuccessor *successor
 
 func prepareSuccessorQualifiedSource() error {
-	if !nativeFrontendQualified {
-		return ErrUnavailable
-	}
-	return prepareSuccessor()
+	// The disposable profile has no untimed successor operation.
+	return ErrUnavailable
 }
 func prepareSuccessorBeforeQualifiedSource(origin int64) error {
-	if !nativeFrontendQualified {
+	if !nativeFrontendPermitted {
 		return ErrUnavailable
 	}
 	sample := time.Now()
@@ -65,7 +63,6 @@ func prepareSuccessorBeforeQualifiedSource(origin int64) error {
 	}
 	return prepareSuccessorBefore(sample.Add(left))
 }
-func prepareSuccessor() error { return prepareSuccessorBefore(time.Time{}) }
 func prepareSuccessorBefore(deadline time.Time) error {
 	h, e := openHistoryBefore(deadline)
 	if e != nil {

@@ -9,6 +9,8 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"github.com/gonz0w/aegvium/internal/offline33"
 )
 
 // SourceListeners owns the two fixed inherited-descriptor destinations. No
@@ -21,12 +23,11 @@ type SourceListeners struct {
 	controlClose, dataClose bool
 }
 
-// This gate cannot be enabled by flags/configuration/AGCHECK. Native admission
-// must be independently accepted before a later reviewed source change opens it.
-func SourceNetworkQualified() bool { return false }
+// No installed configuration or peer can opt into the disposable build.
+func SourceNetworkPermitted() bool { return offline33.Enabled }
 
 func (s *InspectorSource) PrepareNetworkSource() (*SourceListeners, error) {
-	if !SourceNetworkQualified() || s == nil {
+	if !SourceNetworkPermitted() || s == nil {
 		return nil, errPair
 	}
 	s.mu.Lock()
@@ -41,6 +42,10 @@ func (s *InspectorSource) PrepareNetworkSource() (*SourceListeners, error) {
 	n := &SourceListeners{owner: s}
 	s.network = n
 	p := s.bootstrap.snapshot
+	if p == nil || !offline33.Pair(p.address, p.port, p.dataAddress, p.dataPort) {
+		n.uncertain = true
+		return n, errPair
+	}
 	open := func(ip string, port uint16) (*net.TCPListener, error) {
 		addr, e := netip.ParseAddr(ip)
 		if e != nil || port == 0 {
