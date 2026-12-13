@@ -40,6 +40,44 @@ uses fresh media and a new target, never an in-place history reset. The
 idle component test and this package build cannot establish installed
 lifecycle behavior or traffic handling.
 
+## Compare staged payloads
+
+The [OpenBSD 8.0 build comparison](BUILD-VERIFICATION.md) matched all 46
+staged files. Package timestamps differed, so each archive needs its own hash.
+
+For [#32](https://github.com/gonz0w/aegvium/issues/32), build the same target
+twice from the same reviewed revision in separate clean native source directories.
+Use the same architecture, authenticated toolchain, module inputs and stock
+packages. Keep the regular and disposable targets separate. Stop both builders
+before comparing. Leave both staging trees untouched and private.
+
+From the root of that revision, use the pinned Go toolchain with downloads
+disabled. Set `FIRST` and `SECOND` to the two source checkout directories.
+
+```sh
+env GOTOOLCHAIN=local GOENV=off GOWORK=off GOPROXY=off GOSUMDB=off \
+    go run -mod=readonly ./tools/comparepayload \
+    "${FIRST:?}/packaging/openbsd/.source-package/root" \
+    "${SECOND:?}/packaging/openbsd/.source-package/root"
+```
+
+A successful comparison prints the file count (currently 46) and a SHA-256
+digest. Record both with the source commit, tree, recipe target, environment
+and two build records. Preserve the first failure and investigate any mismatch
+before signing. A second path alone cannot establish an independent build.
+
+The tool checks the reviewed PLIST, declared modes, file membership, the rc
+script against this checkout, and the three executable records in
+`package.images`. It also compares the commissioner, service client and
+notices. The digest covers the exact PLIST hash followed by sorted relative
+paths, modes, sizes and content hashes. Build locations, timestamps and the
+nonroot builder's identity are excluded. Intermediate directories outside
+the PLIST have no package mode requirement.
+
+Use only static build outputs under your control. This comparison checks staged
+content. Archive bytes, installed ownership, package dependencies, provenance,
+license review, signatures and native behavior require separate evidence.
+
 ## Regular package recipe
 
 `make source-package` is a fixed **native OpenBSD8.0** recipe for amd64/arm64.

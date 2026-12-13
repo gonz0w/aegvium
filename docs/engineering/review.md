@@ -69,7 +69,8 @@ be counted as passing. Keep fixture credentials and unsanitized logs ignored.
 
 ## Security validation output and access
 
-On 2026-12-13 the maintainer lifted the project-wide testing pause for #126.
+On 2026-12-13 the maintainer lifted the testing pause across Aegvium.
+The decision applies to #137 and subsequent work as well as #126.
 This decision supersedes earlier blanket pause language in design packets and
 tracker history. The results and limitations of earlier runs stand.
 
