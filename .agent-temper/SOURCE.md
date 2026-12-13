@@ -2,11 +2,11 @@
 
 Repository: https://github.com/gonz0w/agent-temper
 
-Reviewed immutable revision: `38582d6f08504a82b5990ce83a1aad30357828cb`
+Reviewed immutable revision: `94c09a95c1915c4cf07f81e98971f60e7767a2d2`
 
-Source tree: `41a8ecb69ec2a0f765b74a4ea1f823d9b3c36f61`
+Source tree: `3fefeaff939c5d05cc1c61a71ba19f209648c595`
 
-Source: https://github.com/gonz0w/agent-temper/tree/38582d6f08504a82b5990ce83a1aad30357828cb
+Source: https://github.com/gonz0w/agent-temper/tree/94c09a95c1915c4cf07f81e98971f60e7767a2d2
 
 The ten upstream files retain their original paths and exact bytes from this
 revision: `LICENSE`, `METHOD.md`, five `docs/reference/` files and three
@@ -25,3 +25,5 @@ role files and policy deliberately through normal repository review; upstream
 changes do not update this adoption automatically.
 
 Engineering and verification guidance adopted through https://github.com/gonz0w/aegvium/issues/133.
+
+Phase 2 guidance adopted through https://github.com/gonz0w/aegvium/issues/135.
