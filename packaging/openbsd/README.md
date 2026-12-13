@@ -42,6 +42,9 @@ lifecycle behavior or traffic handling.
 
 ## Compare staged payloads
 
+The [OpenBSD 8.0 build comparison](BUILD-VERIFICATION.md) matched all 46
+staged files. Package timestamps differed, so each archive needs its own hash.
+
 For [#32](https://github.com/gonz0w/aegvium/issues/32), build the same target
 twice from the same reviewed revision in separate clean native source directories.
 Use the same architecture, authenticated toolchain, module inputs and stock
