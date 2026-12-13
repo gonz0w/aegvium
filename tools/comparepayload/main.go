@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// Compare two quiescent, independently built OpenBSD package staging trees.
+// Compare two static OpenBSD staging trees or check an archive against their digest.
 // This build tool does not sign, install or execute the staged programs.
 package main
 
@@ -21,8 +21,23 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: comparepayload FIRST_STAGE SECOND_STAGE")
+	if (len(os.Args) == 4 || len(os.Args) == 5) && os.Args[1] == "-archive" {
+		digest, count, err := verifyArchive("packaging/openbsd", os.Args[3], os.Args[2])
+		var extra string
+		if err == nil && len(os.Args) == 5 {
+			var signed string
+			signed, err = compareSigningOutput(os.Args[4], digest)
+			extra = " signing_output_sha256=" + signed
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "archive check failed:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("archive_files=%d payload_sha256=%s archive_sha256=%s%s\n", count, os.Args[2], digest, extra)
+		return
+	}
+	if len(os.Args) != 3 || os.Args[1] == "-archive" {
+		fmt.Fprintln(os.Stderr, "usage: comparepayload FIRST_STAGE SECOND_STAGE | comparepayload -archive PAYLOAD_SHA256 UNSIGNED.tgz [SIGNING_OUTPUT.tgz]")
 		os.Exit(2)
 	}
 	digest, count, err := compare("packaging/openbsd", os.Args[1], os.Args[2])
@@ -192,8 +207,17 @@ func compare(recipe, first, second string) (string, int, error) {
 	if err != nil {
 		return "", 0, fmt.Errorf("second stage: %w", err)
 	}
-	names := make([]string, 0, len(left))
-	for name := range left {
+	for name, item := range left {
+		if item != right[name] {
+			return "", 0, fmt.Errorf("staged content differs for %s", name)
+		}
+	}
+	return payloadDigest(plist, modes, left), len(left), nil
+}
+
+func payloadDigest(plist []byte, modes map[string]fs.FileMode, files map[string]record) string {
+	names := make([]string, 0, len(files))
+	for name := range files {
 		names = append(names, name)
 	}
 	slices.Sort(names)
@@ -201,11 +225,8 @@ func compare(recipe, first, second string) (string, int, error) {
 	h := sha256.New()
 	fmt.Fprintf(h, "PLIST %x\n", sha256.Sum256(plist))
 	for _, name := range names {
-		item := left[name]
-		if item != right[name] {
-			return "", 0, fmt.Errorf("staged content differs for %s", name)
-		}
+		item := files[name]
 		fmt.Fprintf(h, "%s %04o %d %x\n", name, modes[name], item.size, item.hash)
 	}
-	return fmt.Sprintf("%x", h.Sum(nil)), len(names), nil
+	return fmt.Sprintf("%x", h.Sum(nil))
 }
