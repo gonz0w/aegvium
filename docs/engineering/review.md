@@ -1,6 +1,6 @@
 # Local review and PR policy
 
-Private [gonz0w/aegvium](https://github.com/gonz0w/aegvium) follows NAS's local-evidence
+The public repository [gonz0w/aegvium](https://github.com/gonz0w/aegvium) follows NAS's local-evidence
 approach. Actions are disabled. Checks run in the foreground with `make verify`;
 there is no hosted fallback, self-hosted runner or success-status publisher.
 FWS/EdgeWall runner workflows are not copied into Aegvium. GitHub does not enforce
@@ -69,4 +69,23 @@ be counted as passing. Keep fixture credentials and unsanitized logs ignored.
 
 ## Security validation output and access
 
-Prefer concise status/count/hash summaries over raw request fixtures or verbose security findings in chat. This presentation preference does not change permitted work or account access. Respect access restrictions; never request expanded cyber access or hide/repackage restricted content to bypass a safeguard. Pause affected validation, retain completed evidence and mark missing qualification explicitly. Continue ordinary implementation/documentation/tracking work within its authorization. A draft PR with a retained failure is not a successful qualification result.
+On 2026-12-13 the maintainer lifted the project-wide testing pause for #126.
+This decision supersedes earlier blanket pause language in design packets and
+tracker history. The results and limitations of earlier runs stand.
+
+Run local `make verify` and the applicable defensive checks for the candidate.
+Use only disposable, owned OpenBSD guests and synthetic inputs for authorized
+native installation and lifecycle checks. Keep production systems, live traffic,
+real credentials and unrelated lab assets outside the test environment.
+
+If an access notice or safety restriction affects an operation, stop that
+operation. Record the blocked check and any dependent results that remain
+unknown. Continue independent, permitted work. Never seek broader access or
+repackage restricted work to get around a safeguard. Report concise statuses,
+counts and hashes. Keep sensitive inputs and raw logs out of public evidence.
+
+Testing permission changes no platform controls. Native acceptance still
+requires candidate-specific evidence and separate review. Keep the service
+qualification gates closed until their prerequisites pass and an explicit
+reviewed change admits activation. An isolated test, a successful build or
+a skipped check cannot authorize deployment or release.

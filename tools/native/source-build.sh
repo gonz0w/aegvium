@@ -16,7 +16,7 @@ chmod -R a+rX go src
 mkdir output
 chown nobody output
 chmod 700 output
-[ "$(go/bin/go env GOVERSION)" = 'go1.27.2' ]
+[ "$(go/bin/go env GOVERSION)" = 'go1.27.5' ]
 [ "$(go/bin/go env GOOS)" = 'openbsd' ]
 [ "$(go/bin/go env GOARCH)" = 'amd64' ]
 printf 'BUILD\tcompiler\t%s\n' "$(sha256 -q go/bin/go)"

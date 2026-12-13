@@ -68,3 +68,59 @@ x/net v0.60.0 and the OpenTelemetry log family v0.21.0 remove the seven prior sy
 [ADR-0004](../architecture/adr-0004-configured-caddy-comparison.md) reviews explicit Caddy reverse-proxy/filesystem registration. The actual transport adds github.com/pires/go-proxyproto v0.12.0 to loaded inputs; it was already in the selected graph. Its Apache-2.0 LICENSE, archive/module sums and VCS commit are in the [updated inventory](../../research/coraza/connector-dependencies.json). All old versions/legal bytes and the companion graph remain unchanged. Target inputs now include 153 modules/204 legal files; the extra module does not enable upstream PROXY output in this fixture. Private unmodified execution remains the review boundary; distribution obligations persist.
 
 [Fresh native/advisory receipts](../../research/native/configured-caddy-observations.json) retain complete host/target loaded-source scans with zero symbol-level IDs and the two prior residuals. The configured server adds native TLS/reload evidence without declaring either residual resolved or certifying the broader selected graph.
+
+## Private bundled frontend source reuse (2026-10-23)
+
+The [standalone frontend source](../milestones/M2/BUNDLED-FRONTEND-SOURCE.md) adapts
+two exact files from user-owned Vectivium e289598; full source hashes and the
+unchanged private status notice are retained there and in
+`internal/frontendconfig/LICENSE.Vectivium`. This is private original material
+with no public license grant, not an additional BSD-licensed upstream dependency.
+Do not treat Aegvium's root license as relicensing those files. Public source or
+appliance distribution needs the owner's existing release/licensing decision.
+The code imports only Aegvium's descriptor parser and Go standard library; it
+requires no Vectivium runtime. Stock HAProxy remains separately licensed and
+requires exact authenticated OpenBSD8.0 package/dependency/notice, loader,
+privilege and native acceptance. No binary/package was acquired or executed.
+
+## Separate frontend owner source bindings (2026-10-23)
+
+[ADR0015](../architecture/adr-0015-frontend-openbsd-bindings.md) adds the retained
+`golang.org/x/sys` v0.49.0 direct requirement for actual OpenBSD file/kqueue bindings
+in the separate source-tagged frontend owner. The cached module was verified
+against signed retained Go sums with network disabled; the full BSD notice is
+retained separately from private Vect source notices. This is not an advisory or
+native qualification pass. The inspector C owner and its authority are unchanged.
+
+## Appliance toolchain and module refresh (2026-12-13)
+
+The OpenBSD amd64 service graph at `ec8ebbd` reported eight reachable standard
+library advisories and two additional imported-package findings. For #126,
+use Go 1.27.5 and update the existing appliance module requirements below.
+The [official release manifest](https://go.dev/dl/?mode=json&include=all)
+supplies the Darwin arm64 and OpenBSD amd64/arm64 hashes recorded in the
+[build pins](../../tools/research-pins.json) and
+[verification pins](../../tools/openbsd-verification-pins.json).
+
+| Go module | Previous | Selected | Upstream revision |
+| --- | --- | --- | --- |
+| golang.org/x/net | v0.60.0 | v0.64.0 | `65c284c7f939c05cc59a39ffb1ce2d420c74c273` |
+| golang.org/x/sys | v0.49.0 | v0.50.0 | `00227f1d192842e243cba7763c1f9a1fcb1c4344` |
+| golang.org/x/text | v0.42.0 | v0.44.0 | `6070ac32abcdd1670599eeb3ee4d513c8184a513` |
+| golang.org/x/sync | v0.23.0 | v0.25.0 | `1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105` |
+
+The x/net update selects compatible sys, text and sync versions. No new
+module path enters the appliance requirements. The [module sums](../../go.sum)
+include the corresponding build dependencies. Go checksum verification and
+`go mod verify` passed. The four modules retain byte-identical BSD license
+and patent files. Their respective SHA-256 digests are
+`911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad` and
+`96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc`.
+Package notices must follow the selected versions in the offline module cache.
+
+Refresh the offline SDK and module inputs together before native verification.
+Recheck the service graph and rebuild the payload on the same signed tree.
+Earlier native runs and the separate connector and companion research graphs
+retain their original identities. For rollback, restore the compiler pins,
+module files, native checks and notice list together, and keep the earlier
+candidate isolated with its outstanding advisories.

@@ -17,7 +17,7 @@ class ContractGoTests(unittest.TestCase):
             (root / "tools").mkdir()
             (root / ".tools/go/bin").mkdir(parents=True)
             shutil.copy2(SOURCE / "tools/run-contract-go.sh", root / "tools")
-            (root / ".go-version").write_text("1.27.2\n")
+            (root / ".go-version").write_text("1.27.5\n")
             fake = root / ".tools/go/bin/go"
             fake.write_text("""#!/bin/sh
 set -eu
@@ -32,7 +32,7 @@ set -eu
 [ "$GOMODCACHE" = "$FIXTURE_ROOT/.tools/contract-mod-cache" ]
 if [ "$#" = 2 ] && [ "$1" = env ] && [ "$2" = GOVERSION ]; then
     echo version >> "$FIXTURE_ROOT/calls"
-    echo go1.27.2
+    echo go1.27.5
 elif [ "$#" = 2 ] && [ "$1" = test ] && [ "$2" = ./... ]; then
     echo test >> "$FIXTURE_ROOT/calls"
 else

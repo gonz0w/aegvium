@@ -19,7 +19,7 @@ class LifecycleBuildTests(unittest.TestCase):
                 'source_sha256': digest, 'compiler_executable_sha256': 'c'*64}
 
     def log(self, inputs):
-        receipts = {'os': 'OpenBSD 7.9 amd64', 'version': 'go1.27.2', 'uid': '32767',
+        receipts = {'os': 'OpenBSD 7.9 amd64', 'version': 'go1.27.5', 'uid': '32767',
                     'compiler': inputs['compiler_executable_sha256'], 'source': inputs['source_sha256'],
                     'library': 'a'*64, 'control': 'b'*64}
         return '\n'.join('LCSTEP '+step for step in LAB.BUILD_STEPS[:-1])+'\n'+'\n'.join('LCBUILD\t'+key+'\t'+value for key,value in receipts.items())+'\nLCSTEP outputs-verified\n'
@@ -47,7 +47,7 @@ class LifecycleBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             inputs=self.inputs(Path(folder));original=self.log(inputs)
             self.assertEqual(LAB.parse_build(original,inputs)['control'],'b'*64)
-            for key,value in (('os','OpenBSD 7.9 amd64'),('version','go1.27.2'),('uid','32767'),
+            for key,value in (('os','OpenBSD 7.9 amd64'),('version','go1.27.5'),('uid','32767'),
                               ('compiler','c'*64),('source',inputs['source_sha256']),('library','a'*64),('control','b'*64)):
                 row='LCBUILD\t'+key+'\t'+value+'\n'
                 for bad in (original.replace(row,''),original+row,original.replace(row,'LCBUILD\t'+key+'\twrong\n')):

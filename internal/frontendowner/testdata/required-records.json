@@ -1,0 +1,28 @@
+{
+  "schema": "aegvium-frontend-required-record-expectations-1",
+  "frozen_before_body": true,
+  "path": "/var/db/aegvium/frontend/security.records",
+  "mode": "0600",
+  "bytes": 8192,
+  "segment_bytes": 4096,
+  "records_per_segment": 30,
+  "event_bytes": 128,
+  "tuple_hex": "4147434845434b313030303030303030303030303030303030303030303030303030303030303031111111111111111111111111111111111111111111111111111111111111111178fc979225e6781530d791eb6156d06949a083313d02f6cf3cc0b1b68bbd0b35",
+  "intent_record_hex": "414547465251310a55000000000000004147434845434b313030303030303030303030303030303030303030303030303030303030303031111111111111111111111111111111111111111111111111111111111111111178fc979225e6781530d791eb6156d06949a083313d02f6cf3cc0b1b68bbd0b350000000000000000",
+  "clean_record_hex": "414547465251310a43000000000000004147434845434b313030303030303030303030303030303030303030303030303030303030303031111111111111111111111111111111111111111111111111111111111111111178fc979225e6781530d791eb6156d06949a083313d02f6cf3cc0b1b68bbd0b350000000000000000",
+  "cases": {
+    "intent_order": "known required U commit/close before interlock U before child birth",
+    "clean_order": "actual same-child terminal+nonstorageclosure before required C+optionalcleanrotation before interlock C",
+    "initial_anchor": "same existing fresh initializer, predecessor of selected arbitrary nonzero first generation",
+    "record_scope": "G/fullD/profile only, no false executable-pin or serving claim",
+    "inconsistent_or_odd_history": "reject before writes, no repair",
+    "previous_tuple_mismatch": "reject before writes",
+    "fifteenth_clean": "seal current then initialize/reuse only other empty/oldestsealed segment",
+    "sequence_wrap": "fail closed; no interlock C",
+    "partial_io_sync_close": "retain exact partial state/handles, no retry",
+    "restart_preparer": "read-only clean record consistency under same lock before any replacement",
+    "stop_wait": "no record I/O or new grace",
+    "external_profile": "no frontend file"
+  },
+  "validation": "UNRUN source only; OpenBSD target required"
+}
