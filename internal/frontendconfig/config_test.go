@@ -38,6 +38,10 @@ func TestBundledFrontendFixedDataPath(t *testing.T) {
 	raw := c.Bytes()
 	text := string(raw)
 	for _, want := range []string{
+		"var(sess.vw_rport) -m int ge 1", "var(sess.vw_rport) -m int le 65535",
+		"var(sess.vw_lport) -m int ge 1", "var(sess.vw_lport) -m int le 65535",
+		"var(sess.vw_h1_count) -m int gt 4096", "var(txn.vw_size) -m int gt 4096",
+		"var(txn.vw_previous) -m int lt 0", "var(txn.vw_previous) -m int ge 9223372036854775807",
 		"user _haproxy\n", "group _haproxy\n", "chroot /var/empty\n", "nbthread 1\n", "maxconn 4\n",
 		"bind 192.0.2.30:443 ssl crt /etc/aegvium/frontend/public.pem",
 		"server inspector 192.0.2.20:9443 ssl verify required ca-file /etc/aegvium/frontend/inspector-root.pem",

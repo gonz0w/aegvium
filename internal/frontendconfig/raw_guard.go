@@ -74,7 +74,7 @@ tcp-request content unset-var(sess.vw_h1_expect)
 tcp-request content unset-var(sess.vw_h1_raw)
 tcp-request content unset-var(sess.vw_h1_head)
 tcp-request content set-var(sess.vw_h1_count) req.len
-tcp-request content set-var(sess.vw_h1_count) int(4096) if { var(sess.vw_h1_count) gt 4096 }
+tcp-request content set-var(sess.vw_h1_count) int(4096) if { var(sess.vw_h1_count) -m int gt 4096 }
 tcp-request content reject unless { var(sess.vw_h1_count) -m found }
 tcp-request content set-var(sess.vw_h1_expect) var(sess.vw_h1_count),mul(2)
 tcp-request content reject unless { var(sess.vw_h1_expect) -m found }

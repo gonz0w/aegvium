@@ -109,8 +109,8 @@ frontend vw_public
   tcp-request content set-var(sess.vw_sni) ssl_fc_sni
   tcp-request content reject unless { var(sess.vw_remote) -m ip 0.0.0.0/0 }
   tcp-request content reject unless { var(sess.vw_local) -m ip 0.0.0.0/0 }
-  tcp-request content reject unless { var(sess.vw_rport) ge 1 } { var(sess.vw_rport) le 65535 }
-  tcp-request content reject unless { var(sess.vw_lport) ge 1 } { var(sess.vw_lport) le 65535 }
+  tcp-request content reject unless { var(sess.vw_rport) -m int ge 1 } { var(sess.vw_rport) -m int le 65535 }
+  tcp-request content reject unless { var(sess.vw_lport) -m int ge 1 } { var(sess.vw_lport) -m int le 65535 }
   tcp-request content reject unless { var(sess.vw_sni) -m found }
 `)
 	// No HTTP fetch precedes this complete original-prefix guard.
@@ -141,7 +141,7 @@ frontend vw_public
   http-request unset-var(txn.vw_size)
   http-request set-var(txn.vw_size) req.body_size
   http-request deny unless { var(txn.vw_size) -m found }
-  http-request deny if { var(txn.vw_size) gt 4096 }
+  http-request deny if { var(txn.vw_size) -m int gt 4096 }
   http-request deny unless { req.body_len,sub(txn.vw_size) eq 0 }
   # Aeg still owns strict media/framing/complete inspection and origin admission.
   # Single-thread, non-yielding sequence block. Failures never reuse an ID.
@@ -149,8 +149,8 @@ frontend vw_public
   http-request unset-var(txn.vw_seq)
   http-request set-var(txn.vw_previous) var(proc.vw_seq)
   http-request return status 503 unless { var(txn.vw_previous) -m found }
-  http-request return status 503 if { var(txn.vw_previous) lt 0 }
-  http-request return status 503 if { var(txn.vw_previous) ge 9223372036854775807 }
+  http-request return status 503 if { var(txn.vw_previous) -m int lt 0 }
+  http-request return status 503 if { var(txn.vw_previous) -m int ge 9223372036854775807 }
   http-request set-var(proc.vw_seq) var(txn.vw_previous),add(1)
   http-request set-var(txn.vw_seq) var(proc.vw_seq)
   http-request return status 503 unless { var(txn.vw_seq) -m found }
