@@ -78,6 +78,45 @@ Use only static build outputs under your control. This comparison checks staged
 content. Archive bytes, installed ownership, package dependencies, provenance,
 license review, signatures and native behavior require separate evidence.
 
+## Check each regular archive
+
+For the [two OpenBSD 8.0 amd64 builds](BUILD-VERIFICATION.md), set
+`PAYLOAD` to the digest from the independent stage comparison and `A` and
+`B` to the original unsigned packages. Use the reviewed checkout and
+quiescent local files. The command reads the archives without extracting
+or running any member.
+
+```sh
+sh tools/run-contract-go.sh run ./tools/comparepayload -archive "${PAYLOAD:?}" "${A:?}"
+sh tools/run-contract-go.sh run ./tools/comparepayload -archive "$PAYLOAD" "${B:?}"
+```
+
+Each result must match the stage digest. Record both archive hashes
+separately. The checker accepts the regular amd64 recipe only, including
+the exact package name, HAProxy dependency, base library versions, description,
+PLIST order, directory declarations, owner, group, modes and per-file hashes
+and sizes. It accepts canonical decimal file timestamps. It limits each input
+and the expanded tar stream to 128 MiB and rejects extra streams or members.
+Changes to this packaging profile require review.
+
+After signing **A**, keep the original and compare it to the signing output
+in a separate file.
+
+```sh
+sh tools/run-contract-go.sh run ./tools/comparepayload -archive "$PAYLOAD" "$A" "${SIGNED_A:?}"
+```
+
+The signing step may add only the gzip comment flag and a nonempty comment
+of at most 65,535 bytes. The checker reconstructs the unsigned hash in memory
+and reports the hash of the actual signing output. Pairing B with signed A
+must fail even when both builds have the same staged digest.
+
+**Verify the signature separately with OpenBSD's native package tools and
+the intended trusted key.** This comparison treats the comment as opaque.
+It cannot establish authenticity, licensing, dependency closure or approval
+to install. On failure, retain the original files and stop before using them.
+No key, installer or service state changes during these checks.
+
 ## Regular package recipe
 
 `make source-package` is a fixed **native OpenBSD8.0** recipe for amd64/arm64.

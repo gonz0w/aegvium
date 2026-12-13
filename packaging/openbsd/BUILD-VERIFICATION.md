@@ -58,3 +58,21 @@ This run did not sign or install the regular package. The earlier
 [installed lifecycle](https://github.com/gonz0w/aegvium/pull/126#issuecomment-7679056885)
 used the distinct disposable package. Release provenance, signing, installed
 acceptance and service qualification remain separate.
+
+## Follow-up on the regular package
+
+After the build comparison, [lab signing and installed file verification](https://github.com/gonz0w/aegvium/pull/137#issuecomment-7681201994)
+and [offline commissioning and cold boot](https://github.com/gonz0w/aegvium/pull/137#issuecomment-7681530974)
+passed. The service stayed disabled. The regular package and the earlier
+disposable lifecycle build have different activation policies.
+
+The [archive checks](README.md#check-each-regular-archive) were replayed on
+the host against the two retained native outputs above. Both reproduced
+the staged digest and all 46 members. The lab signing output for A had
+SHA-256 `2eeb9db81b0e29d8c28b15e562cd6713cbf8278b577a8a2df5efc3d584d4786b`.
+Its original compressed bytes matched A and failed comparison with B.
+
+An initial attempt to read the signing output directly with Go's gzip reader
+failed on the long header comment. The paired comparison checks that the
+comment and flag are the only additions. Native signature verification
+remains a separate requirement. No signing key was used for this replay.
