@@ -32,6 +32,13 @@ func stage(t *testing.T) string {
 		}
 		name := "usr/local/" + s
 		content := []byte(filepath.Base(s))
+		switch s {
+		case "share/doc/aegvium/LICENSE":
+			content, err = os.ReadFile("../../LICENSE")
+		case "share/doc/aegvium/LICENSE.Vectivium", "share/doc/aegvium/LICENSE.x-sys":
+			content, err = os.ReadFile("../../internal/frontendowner/" + filepath.Base(s))
+		}
+		must(t, err)
 		mode := os.FileMode(0444)
 		if strings.HasPrefix(s, "libexec/") {
 			mode = 0555
@@ -81,7 +88,10 @@ func TestRefuseDrift(t *testing.T) {
 		both     bool
 	}{
 		{"change", bin + "service", false}, {"change", bin + "commission", false},
-		{"change", docs + "LICENSE", false}, {"change", "etc/rc.d/aegvium", true},
+		{"change", docs + "LICENSE", false},
+		{"change", docs + "LICENSE", true},
+		{"change", docs + "LICENSE.Vectivium", true},
+		{"change", docs + "LICENSE.x-sys", true}, {"change", "etc/rc.d/aegvium", true},
 		{"change", bin + "inspector", true}, {"change", "usr/local/share/aegvium/package.images", true},
 		{"missing", docs + "licenses/Go.LICENSE", true}, {"extra", "unlisted", true},
 		{"permissions", bin + "supervisor", true}, {"permissions", docs, true},

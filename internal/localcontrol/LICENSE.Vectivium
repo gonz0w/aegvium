@@ -1,12 +1,38 @@
-Original Vectivium foundation material is privately held and not publicly released.
-No public license grant is made by this foundation. The owner has approved private
-foundation publication only, not public release, a final original-material license,
-or relicensing of existing work.
-An open-source release is intended after homelab validation, subject to that
-explicit decision. Do not present this repository as released open source yet.
+Aegvium redistribution notice for incorporated Vectivium material
 
-Third-party material keeps its own license. In particular,
-design/bsd-classic-v1.json is copied unchanged from the pinned Suite Standards
-revision; its complete notice is retained in LICENSES/Suite-Standards-BSD-3-Clause.txt.
-This status notice does not restrict or replace that third-party license.
-See docs/PROVENANCE.md for the separate upstream/package obligations ledger.
+The owner grants the license below for the original Vectivium material
+adapted into Aegvium's frontendclient, frontendconfig, frontendowner and
+localcontrol packages from revision e28959892903225887d855677c307712a59ce071.
+The grant covers these incorporated portions in source and binary form.
+The remainder of Vectivium and third-party material are outside this grant.
+Third-party notices, including the Go Authors' x/sys license, still apply.
+
+BSD 3-Clause License
+
+Copyright (c) 2026, Vectivium contributors
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

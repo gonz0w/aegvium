@@ -8,6 +8,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class OpenBSDPackageTests(unittest.TestCase):
+    def test_incorporated_material_has_one_scoped_grant(self):
+        grant = (ROOT / 'internal/frontendowner/LICENSE.Vectivium').read_text()
+        self.assertIn('e28959892903225887d855677c307712a59ce071', grant)
+        self.assertIn('The grant covers these incorporated portions', grant)
+        self.assertIn('BSD 3-Clause License', grant)
+        self.assertEqual(grant.split('All rights reserved.', 1)[1],
+                         (ROOT / 'LICENSE').read_text().split('All rights reserved.', 1)[1])
+        for package in ('frontendclient', 'frontendconfig', 'frontendowner', 'localcontrol'):
+            directory = ROOT / 'internal' / package
+            self.assertEqual((directory / 'LICENSE.Vectivium').read_text(), grant)
+            for source in directory.glob('*.go'):
+                self.assertNotIn('No public relicensing is made.', source.read_text())
+        self.assertEqual((ROOT / 'internal/localcontrol/LICENSE.x-sys').read_bytes(),
+                         (ROOT / 'internal/frontendowner/LICENSE.x-sys').read_bytes())
+
     def test_toolchain_and_packaged_module_notices_match_product(self):
         version = (ROOT / '.go-version').read_text().strip()
         module = (ROOT / 'go.mod').read_text().splitlines()

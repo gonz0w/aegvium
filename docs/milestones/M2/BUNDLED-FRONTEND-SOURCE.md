@@ -68,11 +68,11 @@ commit `e28959892903225887d855677c307712a59ce071`. Exact source readback matched
 | `internal/h1guard/fragment_source.go` | `84bb722ec49bdeb2654fd2433a4a699cbe7d78e4a42e1d0d7d864fca1fd4134a` |
 | Original private status notice | `5581734019ec5adb4a52f6361f6b9156758e37fee2e7f93a287f86cf73f99f48` |
 
-The complete unchanged notice is retained at
-`internal/frontendconfig/LICENSE.Vectivium`. It makes no public license grant;
-these adapted files are not relabeled BSD. Eventual public appliance/source
-release needs the existing owner's release/licensing decision and complete
-package/dependency notices. Private reuse creates no Vectivium runtime dependency.
+The hash above identifies the original private notice at import. The
+[owner's subsequent decision](../../research/dependency-review.md#incorporated-vectivium-material)
+grants BSD-3-Clause rights for the incorporated portions. The current
+notice is at `internal/frontendconfig/LICENSE.Vectivium`. Release review
+still covers package and dependency notices. Private reuse creates no Vectivium runtime dependency.
 Removal/replacement is confined to the fixed frontend compiler/placement inputs;
 it must preserve requested-inspection refusal and never add an origin fallback.
 
@@ -176,8 +176,8 @@ this namespace or owner placement and retains the explicit non-suite interface.
 The retained7.9 coordinator remains experimental, and exact8.0 production payload/
 Bootweave/package/first-start/stop/restart integration is still incomplete.
 
-The owner/client reuse immutable Vect e289598 original source with complete
-private notices; the original file fingerprints are recorded below. The only
+The owner/client reuse immutable Vect e289598 original source with the scoped
+redistribution notice; the original file fingerprints are recorded below. The only
 new module is the reviewed source binding in
 [ADR0015](../../architecture/adr-0015-frontend-openbsd-bindings.md). Full required
 frontend audit coverage, package/executable/update custody, service composition,

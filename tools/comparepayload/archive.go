@@ -206,5 +206,8 @@ func (p *packageReader) payload(recipe string) (string, int, error) {
 	if rest != "" {
 		return "", 0, errors.New("unexpected package directives")
 	}
+	if err := checkNotices(recipe, files); err != nil {
+		return "", 0, err
+	}
 	return payloadDigest(plist, modes, files), len(files), nil
 }

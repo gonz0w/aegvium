@@ -69,15 +69,20 @@ x/net v0.60.0 and the OpenTelemetry log family v0.21.0 remove the seven prior sy
 
 [Fresh native/advisory receipts](../../research/native/configured-caddy-observations.json) retain complete host/target loaded-source scans with zero symbol-level IDs and the two prior residuals. The configured server adds native TLS/reload evidence without declaring either residual resolved or certifying the broader selected graph.
 
-## Private bundled frontend source reuse (2026-10-23)
+## Incorporated Vectivium material
 
-The [standalone frontend source](../milestones/M2/BUNDLED-FRONTEND-SOURCE.md) adapts
-two exact files from user-owned Vectivium e289598; full source hashes and the
-unchanged private status notice are retained there and in
-`internal/frontendconfig/LICENSE.Vectivium`. This is private original material
-with no public license grant, not an additional BSD-licensed upstream dependency.
-Do not treat Aegvium's root license as relicensing those files. Public source or
-appliance distribution needs the owner's existing release/licensing decision.
+On 2026-12-13 the owner approved BSD-3-Clause redistribution of the
+Vectivium material incorporated in Aegvium. The [scoped grant](../../internal/frontendowner/LICENSE.Vectivium)
+covers the four adapted packages from Vectivium revision
+`e28959892903225887d855677c307712a59ce071`. Each carries the same notice.
+The original private status notice had SHA-256
+`5581734019ec5adb4a52f6361f6b9156758e37fee2e7f93a287f86cf73f99f48`.
+The [original source record](../milestones/M2/BUNDLED-FRONTEND-SOURCE.md)
+retains the hashes and attribution. Other Vectivium material and all third-party
+terms remain outside this decision. Previous lab packages carry the older
+notice and must be rebuilt before distribution.
+
+The frontend compiler was originally adapted on 2026-10-23.
 The code imports only Aegvium's descriptor parser and Go standard library; it
 requires no Vectivium runtime. Stock HAProxy remains separately licensed and
 requires exact authenticated OpenBSD8.0 package/dependency/notice, loader,
@@ -89,7 +94,7 @@ privilege and native acceptance. No binary/package was acquired or executed.
 `golang.org/x/sys` v0.49.0 direct requirement for actual OpenBSD file/kqueue bindings
 in the separate source-tagged frontend owner. The cached module was verified
 against signed retained Go sums with network disabled; the full BSD notice is
-retained separately from private Vect source notices. This is not an advisory or
+retained separately from the scoped Vectivium notice. This is not an advisory or
 native qualification pass. The inspector C owner and its authority are unchanged.
 
 ## Appliance toolchain and module refresh (2026-12-13)

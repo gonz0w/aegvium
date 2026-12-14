@@ -31,10 +31,10 @@ module sums with network disabled:
 - retained ZIP SHA256: `e73a06591ca0d7016ce3ccb45c36a8ed7128468aecc1a357f94d815c760c6b31`
 - complete BSD license SHA256: `911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad`
 
-The unchanged license is at `internal/frontendowner/LICENSE.x-sys`. Private
-Vect original-material notices remain separately at each adapted package's
-`LICENSE.Vectivium`; they make no public license grant. This decision grants no
-public relicensing or distribution. Native package/dependency/advisory and
+The unchanged license is at `internal/frontendowner/LICENSE.x-sys`. The
+[separate owner grant](../research/dependency-review.md#incorporated-vectivium-material)
+is recorded in each adapted package's `LICENSE.Vectivium`. This dependency
+decision itself grants no additional rights. Native package/dependency/advisory and
 complete release NOTICE review remain required before operational/public release.
 No network retrieval, scanner or native execution occurred during this source reuse.
 
@@ -51,8 +51,7 @@ same-child ownership, generation nonreuse and no bypass on failed inspection.
 The local owner-control continuation uses the same pinned bindings for protected
 metadata, nonblocking Unix I/O and poll. Its narrow OpenBSD `getpeereid`/`accept4`
 libc trampolines follow the retained Go Authors x/sys pattern and compatible
-private Vect source; complete unchanged notices are also retained under
-`internal/localcontrol`. No dependency version or public license grant changes.
+Vectivium source. Both notices are retained under `internal/localcontrol`.
 The local root-only endpoint lives in each already adopted owner, not a separate
 privileged service. This extension has source-only permission; no socket or
 native operation is executed by the immutable false qualification gates.
