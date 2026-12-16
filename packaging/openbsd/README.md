@@ -117,6 +117,12 @@ It cannot establish authenticity, licensing, dependency closure or approval
 to install. On failure, retain the original files and stop before using them.
 No key, installer or service state changes during these checks.
 
+Both the stage and archive checks compare the packaged Aegvium,
+Vectivium and x/sys notices against the reviewed checkout. Two identical
+builds with a superseded notice must fail. Use the original checkout for
+historical evidence. See [offline package signing](SIGNING.md) for the
+separate production key and signing procedure.
+
 ## Regular package recipe
 
 `make source-package` is a fixed **native OpenBSD8.0** recipe for amd64/arm64.
@@ -152,8 +158,9 @@ that build environment’s actual GOMODCACHE: the19-module retained engine/CRS l
 inventory plus x/sys, including the separate CRS rules license and module patent
 files. No recursive inventory/collector or guessed substitute notice is used; a
 missing source notice aborts packaging. The jsonschema nested test-suite license
-is outside the packaged runtime input. The private Vect source release/licensing
-decision and final actual artifact attribution review remain distribution gates.
+is outside the packaged runtime input. The [owner grant](../../internal/frontendowner/LICENSE.Vectivium)
+covers the incorporated Vectivium portions. Rebuild all affected packages
+and check the final artifact notices before distribution.
 
 Go's CGO-off flag does **not** prove a static OpenBSD image. Base libc, the dynamic
 loader, the C supervisor and actual HAProxy dependencies/SONAMEs still require

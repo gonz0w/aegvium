@@ -76,3 +76,35 @@ An initial attempt to read the signing output directly with Go's gzip reader
 failed on the long header comment. The paired comparison checks that the
 comment and flag are the only additions. Native signature verification
 remains a separate requirement. No signing key was used for this replay.
+
+## OpenBSD guest replay of the archive checker
+
+[PR #138](https://github.com/gonz0w/aegvium/pull/138) merged as
+`6801109ca26413d627748dcf1926edbb35b3b9fe`, tree
+`be0d26aefd9493717b80ac7bb6fc053b32f333cd`. The checker was cross-built
+from that tree with Go 1.27.5 for OpenBSD amd64 using `CGO_ENABLED=0`,
+`-trimpath` and `-buildvcs=false`. Its SHA-256 was
+`4ebad5169764c16bfdd8773f44fdd051deb3de969eff8327191b0f157155d157`.
+
+On 2026-12-13 a disposable OpenBSD 8.0 amd64 builder ran the checker on
+read-only inputs without networking. The first harness waited for an
+interactive boot prompt on an automatically booting image and timed out
+before mounting the filesystems writable. After checking the overlay,
+the corrected run waited for the builder shell.
+
+- `comparepayload -archive` matched all 46 files for each archived build above.
+  A matched its lab signing output. B paired with that output was rejected.
+- Native `signify -Vz`, `pkg_info -f` and `pkg_add -I` succeeded. All 46
+  installed paths, sizes, hashes, owners, groups and modes matched.
+- Without commissioning, `service mode` exited 77. Both `rcctl start aegvium`
+  and `rcctl restart aegvium` exited 1. The service remained disabled and
+  no service processes or runtime directory appeared.
+- `pkg_delete -I` removed all 46 paths and restored the package inventory.
+  Shutdown, QCOW2 consistency and read-only backing hash checks passed.
+  The overlay, generated ISO and redundant inputs were removed.
+  Private receipt SHA-256
+  `97f6410b28ced9a4362edd1d4b386327c9ba1ad7aa5b1c72bafaa10d0f171769`.
+
+This checks the previous lab package. The updated Vectivium grant changes
+the next payload and requires fresh builds. Successful service activation,
+enforcement and production signing remain outside this result.

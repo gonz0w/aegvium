@@ -1,5 +1,5 @@
 // Adapted from privately held Vectivium source; see LICENSE.Vectivium.
-// No public relicensing is made.
+// SPDX-License-Identifier: BSD-3-Clause
 // Package frontendconfig compiles fixed offline stock-HAProxy configuration.
 // It never authenticates a peer or grants launch/serving authority.
 package frontendconfig

@@ -1,7 +1,7 @@
 //go:build aegvium_frontend_source
 
 // Adapted from private Vectivium e28959892903225887d855677c307712a59ce071; see LICENSE.Vectivium.
-// No public relicensing is made.
+// SPDX-License-Identifier: BSD-3-Clause
 package frontendclient
 
 // ConfigurationTupleSource validates detached local configuration using the

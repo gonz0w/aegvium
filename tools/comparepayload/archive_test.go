@@ -108,8 +108,8 @@ func TestRegularArchive(t *testing.T) {
 		t.Fatal("accepted wrong staged digest")
 	}
 	// A changed file with consistent internal hashes must still fail the external binding.
-	must(t, os.Remove(filepath.Join(root, "usr/local/share/doc/aegvium/LICENSE")))
-	write(t, root, "usr/local/share/doc/aegvium/LICENSE", []byte("changed"), 0444)
+	must(t, os.Remove(filepath.Join(root, "usr/local/share/doc/aegvium/licenses/Go.LICENSE")))
+	write(t, root, "usr/local/share/doc/aegvium/licenses/Go.LICENSE", []byte("changed"), 0444)
 	altered := compress(t, testTar(t, fixture(t, root)))
 	if _, _, err := verifyArchive(recipeDir, save(t, altered), expected); err == nil {
 		t.Fatal("accepted changed payload")
@@ -120,6 +120,18 @@ func TestRegularArchive(t *testing.T) {
 	must(t, err)
 	if other == digest {
 		t.Fatal("lost archive identity")
+	}
+}
+
+func TestArchiveRejectsOldNotice(t *testing.T) {
+	root := stage(t)
+	const name = "usr/local/share/doc/aegvium/LICENSE.Vectivium"
+	must(t, os.Remove(filepath.Join(root, name)))
+	write(t, root, name, []byte("prior notice"), 0444)
+	blob := compress(t, testTar(t, fixture(t, root)))
+	_, _, err := verifyArchive(recipeDir, save(t, blob), "")
+	if err == nil || err.Error() != "packaged notice differs from checkout: LICENSE.Vectivium" {
+		t.Fatalf("expected notice check before digest comparison, got %v", err)
 	}
 }
 

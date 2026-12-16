@@ -180,6 +180,23 @@ func inspect(root string, modes map[string]fs.FileMode, rc [sha256.Size]byte) (m
 	return files, nil
 }
 
+// Matching builders can still share obsolete redistribution notices.
+// Compare the three files supplied by this checkout before accepting a
+// stage or an archive, including when a caller has retained an old digest.
+func checkNotices(recipe string, files map[string]record) error {
+	for _, source := range []string{"LICENSE", "internal/frontendowner/LICENSE.Vectivium", "internal/frontendowner/LICENSE.x-sys"} {
+		name := path.Base(source)
+		b, err := os.ReadFile(filepath.Join(recipe, "..", "..", source))
+		if err != nil || len(b) == 0 {
+			return fmt.Errorf("cannot read source notice %s", name)
+		}
+		if files["usr/local/share/doc/aegvium/"+name] != (record{int64(len(b)), sha256.Sum256(b)}) {
+			return fmt.Errorf("packaged notice differs from checkout: %s", name)
+		}
+	}
+	return nil
+}
+
 func compare(recipe, first, second string) (string, int, error) {
 	first, second = filepath.Clean(first), filepath.Clean(second)
 	a, errA := os.Lstat(first)
@@ -211,6 +228,9 @@ func compare(recipe, first, second string) (string, int, error) {
 		if item != right[name] {
 			return "", 0, fmt.Errorf("staged content differs for %s", name)
 		}
+	}
+	if err := checkNotices(recipe, left); err != nil {
+		return "", 0, err
 	}
 	return payloadDigest(plist, modes, left), len(left), nil
 }
