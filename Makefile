@@ -18,8 +18,9 @@ verify: check lint test secrets
 
 .PHONY: contract-check contract-race contract-fuzz
 contract-check: storage-preflight
-	@test -z "$$(.tools/go/bin/gofmt -l internal tools/comparepayload)"
+	@test -z "$$(.tools/go/bin/gofmt -l internal tools/comparepayload tools/offline33smoke)"
 	sh tools/run-contract-go.sh vet ./...
+	GOOS=openbsd GOARCH=amd64 CGO_ENABLED=0 sh tools/run-contract-go.sh vet -tags aegvium_offline33,aegvium_smoke_test ./tools/offline33smoke/cmd
 	sh tools/run-contract-go.sh test -count=1 -timeout=60s ./...
 contract-race: storage-preflight
 	sh tools/run-contract-go.sh test -race -count=1 -timeout=60s ./...

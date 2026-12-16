@@ -40,6 +40,54 @@ uses fresh media and a new target, never an in-place history reset. The
 idle component test and this package build cannot establish installed
 lifecycle behavior or traffic handling.
 
+## One benign exchange in a disposable VM
+
+Use [the offline probe](../../tools/offline33smoke) only with a new
+`aegvium-offline` instance. The regular package still refuses activation.
+The probe never starts a service, changes a route or reads installed
+appliance credentials. It accepts no destination, request or policy input.
+
+Build from the reviewed source with the pinned toolchain. The tagged command
+is absent from both package manifests. A cross-build only prepares a tool.
+
+```sh
+GOOS=openbsd GOARCH=amd64 CGO_ENABLED=0 sh tools/run-contract-go.sh build \
+  -trimpath -buildvcs=false -tags aegvium_offline33,aegvium_smoke_test \
+  -o .tools/offline33-smoke ./tools/offline33smoke/cmd
+```
+
+1. In an isolated OpenBSD 8.0 amd64 builder, run `offline33-smoke prepare`
+   as an unprivileged fixture user in a fresh private directory (0700).
+   Keep it outside the checkout. Failures require a fresh directory.
+   Each run creates distinct short-lived identities and one generation.
+2. Pass only the 18 files under `instance/` to the existing offline site
+   composer. Keep the four `probe/` files separate from the site, package
+   and installer. They contain the synthetic origin key, its certificate
+   and two verification roots. Keep both directories private. Never publish
+   the resulting ISO. Use the signed media and fresh-target checks above.
+3. For the separate data check, transfer only the verified probe executable
+   and that instance's `probe/` directory to the disposable guest. Use an
+   unprivileged fixture identity separate from both service users. Preserve
+   0700 on the directory and 0400 on its four files, owned by that identity.
+   Detach transfer media. Do not attach a network or share host directories.
+4. After the isolated service is running, run `offline33-smoke check` from
+   `probe/`. The tool binds one loopback origin, connects once to the fixed
+   TLS frontend and requires a verified client role at the origin. It checks
+   the expected public request fields and a fresh 128-bit response value.
+   Both sides share a 15-second deadline. Run once more after restart.
+   Keep the origin absent during timed shutdown measurements.
+5. Retain only stage results, counts, source and artifact digests. Exit 77
+   means the prerequisites failed. Record a failed check before retrying.
+   After evidence review discard the private media and guest material.
+
+A successful exchange alone cannot establish which inspection phases ran.
+Correlate it with independent inspector and redacted record evidence for
+[#22](https://github.com/gonz0w/aegvium/issues/22) and
+[#28](https://github.com/gonz0w/aegvium/issues/28). The
+[#23](https://github.com/gonz0w/aegvium/issues/23) service timing and
+recovery gates remain separate. A test of the probe against a standalone
+TLS fixture provides no installed WAF evidence.
+
 ## Compare staged payloads
 
 The [OpenBSD 8.0 build comparison](BUILD-VERIFICATION.md) matched all 46
