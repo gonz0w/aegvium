@@ -9,8 +9,8 @@ lint:
 	.tools/bin/shellcheck tools/native/aegvium-install.site
 	.tools/bin/shellcheck tools/run-contract-go.sh tools/native/lifecycle-components.sh tools/native/lifecycle-build.sh
 	.tools/bin/shellcheck tools/native/request-wire.sh tools/native/backend-isolation.sh tools/native/sender-containment.sh tools/native/lab-tls.sh tools/native/configured-caddy.sh tools/native/connector-build.sh tools/native/connector-comparison.sh tools/native/lab-proxy.sh tools/native/relayd-body.sh tools/native/relayd-traffic.sh tools/native/relayd-checker-contract.sh tools/native/relayd-signals.sh tools/native/relayd-wiring.sh tools/native/relayd-health-faults.sh tools/native/relayd-checker-replacement.sh tools/native/relayd-generations.sh research/relayd/checker-exit2.sh tools/native/relayd-config.sh tools/native/source-build.sh tools/native/engine-repeat.sh tools/native/patch-openbsd.sh tools/run-research-go.sh tools/check-repo.sh .githooks/pre-commit .githooks/commit-msg
-test:
-	.tools/venv/bin/python3 -m unittest discover -s tools/tests -v
+test: storage-preflight
+	python3 -B tools/run_retained.py python-tools -- .tools/venv/bin/python3 -m unittest discover -s tools/tests -v
 	$(MAKE) contract-check
 secrets:
 	.tools/bin/gitleaks dir --redact --no-banner --config .gitleaks.toml .
@@ -20,15 +20,15 @@ verify: check lint test secrets
 contract-check: storage-preflight
 	@test -z "$$(.tools/go/bin/gofmt -l internal tools/comparepayload)"
 	sh tools/run-contract-go.sh vet ./...
-	sh tools/run-contract-go.sh test -count=1 -timeout=60s ./...
+	python3 -B tools/run_retained.py go-check -- sh tools/run-contract-go.sh test -count=1 -timeout=60s ./...
 contract-race: storage-preflight
-	sh tools/run-contract-go.sh test -race -count=1 -timeout=60s ./...
+	python3 -B tools/run_retained.py contract-race -- sh tools/run-contract-go.sh test -race -count=1 -timeout=60s ./...
 contract-fuzz: storage-preflight
-	sh tools/run-contract-go.sh test ./internal/requestctx -run '^$$' -fuzz '^FuzzParsedContext$$' -fuzztime=10s -parallel=2 -timeout=30s
+	python3 -B tools/run_retained.py contract-fuzz -- sh tools/run-contract-go.sh test ./internal/requestctx -run '^$$' -fuzz '^FuzzParsedContext$$' -fuzztime=10s -parallel=2 -timeout=30s
 
 .PHONY: research-test research-cross
 research-test: storage-preflight
-	cd research/coraza && ../../tools/run-research-go.sh test -count=1 -v ./...
+	cd research/coraza && python3 -B ../../tools/run_retained.py research-coraza -- ../../tools/run-research-go.sh test -count=1 -v ./...
 research-cross: storage-preflight
 	mkdir -p .tools/research
 	cd research/coraza && GOOS=openbsd GOARCH=amd64 CGO_ENABLED=0 ../../tools/run-research-go.sh test -c -o ../../.tools/research/coraza-openbsd-amd64.test
@@ -122,7 +122,7 @@ research-native-lab: storage-image-preflight
 
 .PHONY: research-connector-test research-connector-cross research-native-connector
 research-connector-test: storage-preflight
-	cd research/connector && AEGVIUM_CADDY_LOG_DIR=$(CURDIR)/.tools/configured-caddy/logs ../../tools/run-research-go.sh test -mod=readonly -count=1 -v ./...
+	cd research/connector && AEGVIUM_CADDY_LOG_DIR=$(CURDIR)/.tools/configured-caddy/logs python3 -B ../../tools/run_retained.py research-connector -- ../../tools/run-research-go.sh test -mod=readonly -count=1 -v ./...
 research-connector-cross: storage-preflight
 	python3 tools/connector-comparison.py
 	cd research/connector && GOOS=openbsd GOARCH=amd64 CGO_ENABLED=0 ../../tools/run-research-go.sh test -mod=readonly -p=2 -c -o ../../.tools/research/connector-openbsd-amd64.test
@@ -174,6 +174,6 @@ storage-git-check:
 
 .PHONY: model-race model-fuzz
 model-race: storage-preflight
-	sh tools/run-contract-go.sh test -race -count=1 -timeout=60s ./internal/pairmodel
+	python3 -B tools/run_retained.py model-race -- sh tools/run-contract-go.sh test -race -count=1 -timeout=60s ./internal/pairmodel
 model-fuzz: storage-preflight
-	sh tools/run-contract-go.sh test ./internal/pairmodel -run '^$$' -fuzz '^FuzzModel$$' -fuzztime=3s -parallel=1 -timeout=20s
+	python3 -B tools/run_retained.py model-fuzz -- sh tools/run-contract-go.sh test ./internal/pairmodel -run '^$$' -fuzz '^FuzzModel$$' -fuzztime=3s -parallel=1 -timeout=20s
