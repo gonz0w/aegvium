@@ -9,7 +9,7 @@ conflict with the authorized owner rather than choosing the easier rule.
 
 Adopt the pinned [Agent Temper method](.agent-temper/METHOD.md) and **only** the
 [Codex routing profile](.agent-temper/profiles/codex.md), from reviewed revision
-`d1c420049e2df5de7eee501d0e09b9e1b84bcdbe`; [source and integrity](.agent-temper/SOURCE.md)
+`d1386e39e68af5f192d9fe94371d391e45648ef2`; [source and integrity](.agent-temper/SOURCE.md)
 identify the exact bundle. The bundled GitHub and strict-test-first profiles are
 inactive. No external extension is selected; the local choices below belong to
 the consumer revision containing this file.
@@ -115,3 +115,8 @@ Apply the pinned [artifact lifecycle](.agent-temper/docs/reference/artifact-life
 and [local storage policy](docs/engineering/storage.md). Check capacity before
 allocation, retain compact evidence, and reconcile owned temporary outputs on
 every exit. Existing holds, cleanup approvals and native gates remain binding.
+
+The owner approved [bounded host test log retention](https://github.com/gonz0w/aegvium/issues/143).
+Follow the [runner rules](docs/engineering/storage.md#host-test-logs) and
+[log limits](retention.toml) for the three-cycle window. This applies only to
+newly managed host logs. Keep all existing evidence and native holds.
