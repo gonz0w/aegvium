@@ -14,12 +14,13 @@ identify the exact bundle. The bundled GitHub and strict-test-first profiles are
 inactive. No external extension is selected; the local choices below belong to
 the consumer revision containing this file.
 
-The owner authorized this bounded directions/routing adoption in
+The owner authorized the bounded directions/routing adoption in
 [gonz0w/aegvium#129](https://github.com/gonz0w/aegvium/issues/129).
-It becomes project policy when merged, with no retroactive product acceptance.
-Existing contracts and tracker authority are retained, with only the scoped
-publication-timing exception below. The issue holds live adoption progress and
-runtime evidence; do not add a repository progress log.
+[PR #130](https://github.com/gonz0w/aegvium/pull/130) merged and #129 closed
+on 2026-12-13. Preserve its recorded adoption evidence and limitations.
+Current pins and approved choices apply without retroactive product acceptance
+or changed tracker authority. Keep current progress/evidence in owning issues,
+not a repository progress log.
 Policy/model/profile changes require an explicit authorized decision recorded
 through the existing reviewed, signed contribution process. Cam (@gonz0w)
 retains owner/maintainer authority under [governance](GOVERNANCE.md).
@@ -86,16 +87,13 @@ without representative measured outcomes, including review and retry costs.
 
 ## Finite adoption authority and recovery
 
-The owner's current adoption-only permission allows opening a **Draft** PR while
-checks are incomplete. This permission covers only gonz0w/aegvium#129 and its
-single adoption PR and expires on that PR's merge or abandonment, or on
-abandonment of this adoption candidate if no PR can be opened.
-This is a narrow exception to pre-publication check timing
-for this maintenance outcome, not a check waiver: retain incomplete/blocked
-results, signatures, DCO, protections, separate review and all required merge gates.
-It grants no enduring bypass, product acceptance or expanded native authority.
-Authorization to open a Draft does not authorize prohibited check execution or
-other side effects; stop the affected publication if it would trigger them.
+The historical Draft-publication exception covered only #129 and its single
+adoption PR #130; it expired when that PR merged on 2026-12-13. It was a
+maintenance-only exception to check timing, never a check waiver. Retain
+incomplete/blocked results, signatures, DCO, protections, separate review and
+all required merge gates. No enduring bypass, product acceptance or expanded
+native authority follows. Follow ordinary pre-publication checks; stop affected
+publication if it would trigger prohibited checks or other side effects.
 
 Routine accepted implementation/documentation and tracker activity retain only
 the authority already defined by the linked policy and user task. Commit, push,
