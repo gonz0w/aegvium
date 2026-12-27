@@ -1,69 +1,57 @@
 # Agent instructions
 
-1. Read README, CONTRIBUTING and the active PRD/EDD/Test Design before editing.
-2. OpenBSD is the runtime target. Host checks and cross-builds are tooling evidence only.
-3. Foundation setup is authorized by the 2026-10-11 user request. Architecture is proposed; nontrivial runtime implementation follows scoped reviewed design or explicitly authorized bounded research.
-4. Prefer base tools and Go standard library; new dependencies require license/provenance review and an ADR.
-5. Keep the WAF on a separate VM behind EdgeWall. Use disposable isolated systems for native tests. Never test against live gateway, storage or applications.
-6. Require signed Conventional Commits, author DCO sign-offs and codex/ topic branches. Never disable signing silently. Post-bootstrap changes use PRs; leave them open.
-7. Run make verify locally. GitHub Actions, runners and hosted success publishers are prohibited.
-8. Keep credentials, TLS private keys, production traffic and private inventories out of Git and evidence.
-9. BootWeave owns the generic installer. Aegvium owns its payload and runtime policy. Do not invent its extension schema.
-10. Track requirements, tests, native evidence, compatibility and rollback separately. Do not claim OWASP Top 10 coverage from a build or attack string demo.
-11. Do not deploy, enable services, merge, release or modify live networks without authorization.
-12. Do not spawn agents unless the user explicitly requests parallel agent work.
+Start with [project policy](PROJECT.md), the pinned
+[Agent Temper method](.agent-temper/METHOD.md#start-here), [README](README.md),
+[CONTRIBUTING](CONTRIBUTING.md) and the owning GitHub issue/discussion. Read the
+active scoped PRD/EDD/Test Design before editing. Use the
+[task context](docs/engineering/agent-tasks.md) for compact packets and commands.
 
-13. The 2026-10-11 user request authorizes the Aegvium rename, tracking setup and bounded research. Keep results separate from runtime adoption.
-14. Inspect open PRs and unblocked Ready issues on continue; keep issue state, native blockers and Project fields consistent.
+## Work and authority
 
-15. Present security validation as concise statuses, counts and hashes instead of raw request fixtures or verbose findings. Respect security access notices; never request broader cyber access or hide/repackage restricted content to bypass a safeguard. Stop affected validation and record it as blocked while continuing ordinary engineering.
+- Follow the [GitHub workflow](docs/engineering/github-workflow.md), including
+  the [central delivery contract and local WIP rules](docs/engineering/github-workflow.md#backlog-delivery).
+  GitHub owns live scope, priority, dependencies and continuation. Inspect open
+  PRs and unblocked Ready issues; keep issue state, native blockers and Project
+  fields consistent. No new custom architecture batch without owner approval.
+- The 2026-10-11 authorization covers foundation, rename, tracking and bounded
+  research, not runtime adoption. Nontrivial runtime implementation requires
+  scoped reviewed design or explicit bounded research authorization.
+  Do not deploy, enable services, merge, release or modify live networks without
+  authorization.
+- Do not spawn agents unless the user explicitly requests parallel agent work.
+  When authorized, use the [selected Codex profile](.agent-temper/profiles/codex.md)
+  under [project routing limits](PROJECT.md#codex-routing). Routing grants no
+  permissions, concurrency or native authority. The lead owns tracker and
+  integration work, verifies evidence and retains separate final review.
 
-## Task context
+## Product boundaries
 
-Use the [local task context](docs/engineering/agent-tasks.md) for the compact shared
-packet and repository command/path index. Existing instructions, required reviews
-and source/native execution and acceptance gates remain authoritative.
+- OpenBSD is the runtime target; host checks and cross-builds are tooling evidence
+  only. Keep WAF on a separate VM behind EdgeWall. Use disposable isolated
+  systems for native tests; never test against live gateway, storage or applications.
+- Prefer base tools and Go standard library; new dependencies require license and
+  provenance review and an ADR.
+- Apply the [product independence and installer boundary](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/standards.md#product-independence-and-bootweave-boundary):
+  BootWeave owns the external generic installer; no product dispatch in BootWeave
+  or runtime dependency on it. Aegvium owns its payload, runtime policy, product profiles,
+  setup/commissioning code and usage instructions. Do not invent its extension schema.
 
-## Agent Temper routing
+## Verify and deliver
 
-Apply the pinned [method](.agent-temper/METHOD.md), the selected
-[Codex profile](.agent-temper/profiles/codex.md) and [project policy](PROJECT.md)
-alongside all existing instructions. Only when delegation is already authorized,
-use the policy's bounded role routing, explicit fallback and default serial limit.
-The lead owns tracker updates and integration and verifies returned evidence;
-final review must be separate from authorship. Routing grants no permissions,
-concurrency or native authority, and source parsing does not prove runtime use.
-
-## Storage prevention
-
-Follow [local storage gates and retention](docs/engineering/storage.md) before
-substantial output. Include external run roots and concurrent demand. Preserve
-source, current work, canonical inputs and backing chains; no broad purge.
-
-## Backlog delivery
-
-Follow the authoritative [central delivery contract](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/backlog-delivery.md)
-and [rollout](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/backlog-delivery-rollout.md)
-at Suite-Standards `5b5a36ea63989357c62eba132bec6f59c9e4f1e3`.
-Product independence and installer ownership follow the [central boundary](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/standards.md#product-independence-and-bootweave-boundary). Product profiles, setup/commissioning code and Bootweave usage instructions stay in this repository; Bootweave is an external generic installer with no product dispatch or runtime dependency. Use the [validation policy](docs/engineering/review.md#security-validation-output-and-access) for current execution scope and evidence requirements.
-
-Adoption owner: delegated LAB product lane; [issue #128](https://github.com/gonz0w/aegvium/issues/128).
-
-Next outcome/queue: Standalone install/start/inspect/backend/restart: #22/#23/#28/#31; existing Draft126.
-WIP:2 active batches per repo,1 per implementer; Blocked/Review count.
-Draft #126 incorporates the descriptor compatibility work from #125. Keep the
-original review history and unresolved verification requirements together.
-Bundled standalone frontend and bounded durable security-record source directions
-were adopted on 2026-10-23. Run local `make verify` and applicable focused
-checks. Continue authorized defensive work and isolated OpenBSD lifecycle
-verification. Stop only the operation affected by a restriction and record
-its status. Keep native acceptance, the four-second shutdown requirement,
-credential handling and reviewed activation gates intact. Actions and runners
-stay prohibited.
-
-Local mapping: legacy Validation means source awaiting acceptance; issue text names
-Blocked reasons and it still counts as WIP. Inherited-WIP exception permits only
-this instruction/backlog maintenance within existing batches; no new custom
-architecture batch. Owner: delegated LAB lane; review at2026-10-24 handoff.
-Existing safety, independent review, signatures, evidence and acceptance rules
-remain; this pointer does not enforce unrelated advisory profiles or grant effects.
+- [Local review](docs/engineering/review.md) requires signed Conventional
+  Commits, matching author DCO, `codex/` topic branches, local `make verify` and
+  applicable focused checks. Never disable signing silently. Leave post-bootstrap
+  PRs open for Cam. No Actions, runners or hosted success publishers.
+- Track requirements, tests, native evidence, compatibility and rollback
+  separately; a build or attack-string demo is not OWASP Top 10 coverage.
+  Preserve native acceptance, the mandatory [four-second shutdown target](docs/architecture/adr-0011-inspector-owner-containment.md)
+  and reviewed activation gates.
+- Keep credentials, TLS private keys, production traffic and private inventories
+  out of Git/evidence. Follow [security validation and access](docs/engineering/review.md#security-validation-output-and-access):
+  concise statuses, counts and hashes, not raw fixtures; respect notices, stop and record
+  affected validation as blocked, and continue independent ordinary engineering.
+  Never seek broader cyber access or hide/repackage restricted work to bypass
+  a safeguard.
+- Follow [storage gates and retention](docs/engineering/storage.md) before
+  substantial output, including external run roots and concurrent demand.
+  Preserve source, current work, canonical inputs and backing chains; no broad purge.

@@ -73,3 +73,30 @@ Before creating a work item, inspect existing outcomes and open PRs. Reuse an ex
 Keep scoped design, implementation, meaningful tests, native execution, failure correction and final findings on one codex/ branch and PR until the agreed outcome is reviewable. A continue turn or individual experiment is not a PR boundary. Related source-build qualification belongs with the fixture it qualifies when review is still open. Do not create preparation-only or tracking-only PRs for routine follow-up; include those updates in the substantive outcome.
 
 Define the decision or capability the batch establishes and the concrete remaining blockers. Native failures remain immutable evidence; corrections and reruns stay on the same PR without weaker acceptance or a claim that research authorizes runtime adoption. Split a batch when it introduces a separate architecture decision, independently reviewable deliverable, dependency/approval boundary or excessive review complexity. Keep source-bound receipts for each signed candidate inside the batch.
+
+## Backlog delivery
+
+Follow the authoritative [central delivery contract](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/backlog-delivery.md)
+and [rollout](https://github.com/gonz0w/suite-standards/blob/5b5a36ea63989357c62eba132bec6f59c9e4f1e3/docs/backlog-delivery-rollout.md)
+at the unchanged Suite-Standards pin. Existing stronger safety, review,
+signature, evidence and acceptance rules prevail; this pointer grants no
+authority or selection of unrelated advisory profiles.
+
+At most 2 active batches per repository and 1 per implementer; Blocked and
+Review count. Legacy Validation means source awaiting acceptance; count the work
+and name blocked reasons in its issue. Preserve and reconcile inherited held
+work without relabeling or interruption. New custom architecture batches remain
+paused pending an explicit owner decision.
+
+The delegated LAB adoption [issue #128](https://github.com/gonz0w/aegvium/issues/128)
+is complete. Its prior queue (#22/#23/#28/#31), finite inherited-WIP exception
+and completed [PR #126](https://github.com/gonz0w/aegvium/pull/126), including
+#125's descriptor work, retain their historical scope and review history.
+The inherited exception applied only to that maintenance within existing
+batches; it is not an ongoing exception. Keep unresolved verification
+requirements in their owning issues and select current next actions from GitHub.
+Follow the existing scoped design for the adopted standalone frontend and
+bounded durable security-record source directions and the current
+[validation policy](review.md#security-validation-output-and-access); neither
+this rollout nor the prior source work establishes native acceptance or
+activation.
