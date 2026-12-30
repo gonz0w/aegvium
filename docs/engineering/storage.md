@@ -43,3 +43,39 @@ by age, remove active work or infer that an ignored file is disposable.
 Existing VM cleanup paths and authority are unchanged; automatic cleanup of old
 VMs is not implemented or authorized by this adoption. No native execution or
 product acceptance follows from these portable source checks.
+
+## Host test logs
+
+Make wraps the Python tools suite, Go contract tests, race and fuzz profiles,
+and the two host research test commands. Keep existing contract-check steps,
+test counts, limits, native experiments and research inputs intact.
+Direct tool invocations outside Make are outside this coverage. Keep native
+and existing evidence under their own policies. The reviewed source of
+[retention.py](../../tools/retention.py) is Temper revision
+`d1386e39e68af5f192d9fe94371d391e45648ef2` under its
+[BSD license](../../.agent-temper/LICENSE). The [local adapter](../../tools/run_retained.py)
+uses the existing storage guard and [limits](../../retention.toml).
+
+For each suite, host OS and architecture, retain the last three completed
+passes or failures in the user's private `$HOME/.temper-test-logs-v1` project
+store across checkouts. Use a persistent home outside Git. Each store retains
+a compact `cycles.json` ledger. It holds failures and interruptions.
+An interruption does not advance the window. Only newly managed, verified,
+unheld expired logs may retire automatically after a fresh matching preview.
+Record the retired IDs and storage measurements printed to stderr.
+
+Use only approved diagnostics. Do not share raw logs. Keep commands and exact
+source changes with the review evidence. HEAD identifies the checkout base.
+For unversioned copies the ledger identifies the adapter only. Use the helper's
+`set_hold` function with a cycle ID and reason before further runs if a
+successful log needs protection. Only the authorized owner may release a hold.
+On unexpected output, budget refusal, lock contention or interrupted storage,
+stop and preserve evidence for review. Never edit the ledger to resume.
+
+The project log budget is 512 MiB with a 64 MiB capture limit per run and
+1 GiB free-space reserve. The existing allocation gates also apply. Account
+for concurrent peaks separately. A capture overflow keeps forwarding output,
+marks the retained prefix and blocks acceptance. A check error preserves
+the failed status. A runner error otherwise returns 125. Run the existing
+supervisor over the whole foreground process group. No new native, cleanup
+or publication authority applies outside these logs.
