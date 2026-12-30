@@ -88,6 +88,39 @@ Correlate it with independent inspector and redacted record evidence for
 recovery gates remain separate. A test of the probe against a standalone
 TLS fixture provides no installed WAF evidence.
 
+### Isolate missing inspector diagnostics
+
+For a separately authorized native check, build the component tests from
+the same reviewed source as the offline package. Run them once as an
+unprivileged fixture user in the isolated OpenBSD 8.0 amd64 builder. Keep
+the test binary outside both package and installer. Use the pinned offline
+module inputs and a fresh private working directory.
+
+```sh
+CGO_ENABLED=0 go test -count=1 -timeout=60s \
+  -tags aegvium_transport_source,aegvium_engine_source,no_fs_access,aegvium_offline33,aegvium_smoke_test \
+  -run '^TestOffline(DiagnosticFD|InspectionPhases)$' ./internal/bodyowner
+```
+
+The descriptor test checks one delivery through inherited fd 2 and refusal
+of blocking datagrams and nonblocking streams. The phase test observes the
+pinned engine's header and body phase results before one in-memory exchange.
+Keep these component results separate from the installed probe.
+
+On a newly commissioned offline instance, check the applicable syslog
+destinations before and after each probe while its original owners remain
+running. Record only counts and bounded numeric classifications. For one
+clean exchange with fresh owners, expect one new `inspector-reported` event
+with `qualified=0`, sequence and total 1, result 5 and flags 7. Require zero
+loss, gaps, overwrites, invalid frames and pre-job uncertainty. Restart
+creates new owners and resets the counters. A missing or ambiguous event
+leaves delivery unverified. Never generate an extra request to flush it.
+
+The [diagnostic format](../../docs/milestones/M2/LOCAL-STATUS.md) reports a
+terminal outcome. It contains no individual phase attestations. Neither a
+clean event nor the component test proves which phases ran for an installed
+request. Keep independent installed phase evidence open.
+
 ## Compare staged payloads
 
 The [OpenBSD 8.0 build comparison](BUILD-VERIFICATION.md) matched all 46

@@ -79,6 +79,13 @@ retried. No request worker emits I/O after its refund, and no new worker/queue i
 created. Once stop is observed, no send is started; one already committed send may
 race Stop. There is no stop flush or final-delivery guarantee.
 
+The inspector checks fd 2 with the pinned OpenBSD libc-backed
+`unix.FcntlInt` wrapper. Go 1.27.5 returns `ENOSYS` for indirect
+`syscall.Syscall(SYS_FCNTL, ...)` on OpenBSD. A failed flag check makes the
+descriptor unusable, so claimed events are counted as lost before any send.
+The connected Unix datagram and nonblocking requirements remain unchanged.
+See the [offline component and delivery checks](../../../packaging/openbsd/README.md#isolate-missing-inspector-diagnostics).
+
 Each message is exactly 64 bytes: `AGDIAG1\n`, four big-endian u64 fields
 (attempt sequence, prior delivery loss, overwritten events, total events), result
 and flags bytes, one pre-job-uncertainty byte, then 21 zero bytes. Sequence starts

@@ -4,6 +4,7 @@ package bodyowner
 import (
 	"encoding/hex"
 	"math"
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -65,5 +66,54 @@ func TestDiagnosticPendingCursorSurvivesSaturation(t *testing.T) {
 	o.Stop()
 	if o.takeDiagnostics().n != 0 || s.audit.pending == 0 {
 		t.Fatal("stop drained or erased pending diagnostic")
+	}
+}
+
+// The phase methods can return nil even if the engine never reached the
+// expected phase. Observe both LastPhase checks before the exchange, and
+// independently verify the single terminal event produced after cleanup.
+func TestDiagnosticPhaseOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		staleAt       int
+		order         string
+		result, flags uint8
+	}{
+		{"complete", 0, "headers last body last exchange", 5, 7},
+		{"stale headers", 1, "headers last", 3, 4},
+		{"stale body", 2, "headers last body last", 3, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := newEngineTx(t, false, false)
+			o, g, ctx, _ := engineFixture(t, newEngineFactory(t, tx))
+			s := newOwnedData(t)
+			var order []string
+			var checks int
+			tx.hook = func(call string) {
+				switch call {
+				case "headers", "body", "last":
+					order = append(order, call)
+				}
+				if call == "last" {
+					checks++
+					if checks == tc.staleAt {
+						tx.last = 0
+					}
+				}
+			}
+			s.onCall = func(call string) {
+				if call == "exchange" {
+					order = append(order, call)
+				}
+			}
+			out := engineJoin(t, beginOwnedData(t, o, g, ctx, tx, s))
+			if strings.Join(order, " ") != tc.order || !out.Engine.CleanupCertain || !out.Engine.Released || tx.closeCalls.Load() != 1 {
+				t.Fatal("unexpected phase, exchange or cleanup order")
+			}
+			v := o.takeDiagnostics()
+			if v.n != 1 || v.total != 1 || v.lost != 0 || v.events[0] != (auditEvent{tc.result, tc.flags}) || o.takeDiagnostics().n != 0 {
+				t.Fatal("unexpected terminal diagnostic")
+			}
+		})
 	}
 }
