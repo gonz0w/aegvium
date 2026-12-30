@@ -121,6 +121,46 @@ terminal outcome. It contains no individual phase attestations. Neither a
 clean event nor the component test proves which phases ran for an installed
 request. Keep independent installed phase evidence open.
 
+#### Destination-aware readback for the offline fixture
+
+The [read-only observer](../../tools/native/offline33-diagnostic.pl) is a
+candidate for a separately authorized run. Keep it outside the package.
+Its routing pin is the SHA-256 of `etc/syslog.conf` from the signed OpenBSD
+8.0 amd64 base set's `var/sysmerge/etc.tgz`. Verify that pin against the
+reviewed media. Priority 29 (daemon.notice) matches both `daemon.info` and
+the notice selector for messages. The second messages rule covers other
+facilities. An unknown configuration stops this check.
+
+Use a fresh guest. Run the observer with base Perl before the first probe.
+Supply no arguments at this first checkpoint. At each subsequent checkpoint
+pass the three values on the previous second output line as separate
+arguments, unchanged and in order. Keep checkpoints private. Stop on any
+failure, missing checkpoint or out-of-order stage. Never reset the baseline
+or issue another request to obtain a result.
+
+| Stage | Observation | Required new entries per file |
+| --- | --- | --- |
+| begin | Both original owners verified, before first exchange | 0 since log creation |
+| first | After first exchange, same owners still running | 1 |
+| restart | New owners verified, before second exchange | 0 |
+| second | After second exchange, same new owners still running | 1 |
+| stopped | After final retirement and log settling, before guest halt | 0 |
+
+Allow the fixed ten-second observation interval after each probe and
+after retirement. Keep the independent owner identity, status and history
+checks. The observer does not prove who emitted an event. Require the
+final `END` and all five successful summaries. Each exchange needs one
+clean line in each distinct file, identical including the syslog prefix.
+Never collapse duplicate lines within a file or across generations.
+Rotation, prefix changes, repeat markers, unexpected counters, unequal
+copies and extra records fail closed. Absence outside the observation
+window and exactly-once sender behavior cannot be inferred.
+
+The earlier aggregate checker returned 1 twice at `bdeeb93`. Its retained
+readback showed one identical copy per destination in each interval.
+These observations motivate the candidate and remain failed checks.
+Portable fixtures do not regrade that run or prove installed phase order.
+
 ## Compare staged payloads
 
 The [OpenBSD 8.0 build comparison](BUILD-VERIFICATION.md) matched all 46
