@@ -9,6 +9,29 @@ import (
 	"unsafe"
 )
 
+// The descriptor test expects a not-forwarded event. The zero value of
+// ReadFailure is distinct from None and would encode an input rejection.
+func recordDiagnosticFixture(o *Owner) {
+	o.state.recordDataOutcome(Outcome{ReadFailure: None})
+}
+
+func diagnosticFixtureFrame() [64]byte {
+	var want [64]byte
+	copy(want[:], "AGDIAG1\n")
+	want[15], want[39] = 1, 1
+	return want
+}
+
+func TestDiagnosticDescriptorFixture(t *testing.T) {
+	o := New()
+	recordDiagnosticFixture(o)
+	v := o.takeDiagnostics()
+	var seq diagnosticSequence
+	if got, ok := seq.frame(v, v.events[0]); v.n != 1 || !ok || got != diagnosticFixtureFrame() {
+		t.Fatal("descriptor fixture does not produce the expected frame")
+	}
+}
+
 func TestDiagnosticFrameIndependentLiteral(t *testing.T) {
 	// Frozen before production edits in aegvium-diagnostics-freeze-20261023.json.
 	want := "414744494147310a0000000000000001000000000000000200000000000000030000000000000004050701000000000000000000000000000000000000000000"

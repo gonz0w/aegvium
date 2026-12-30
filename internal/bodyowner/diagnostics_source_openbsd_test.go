@@ -29,7 +29,7 @@ func TestOfflineDiagnosticFD(t *testing.T) {
 		if s.diagnostics.usable != (mode == "datagram") {
 			t.Fatal("unexpected inherited descriptor classification")
 		}
-		s.owner.state.recordDataOutcome(Outcome{})
+		recordDiagnosticFixture(s.owner)
 		s.drainDiagnosticsSource()
 		s.drainDiagnosticsSource()
 		if s.owner.state.audit.pending != 0 || s.owner.state.audit.lost != wantLost {
@@ -71,9 +71,7 @@ func TestOfflineDiagnosticFD(t *testing.T) {
 			}
 			if tc.name == "datagram" {
 				n, err := receive()
-				var want [64]byte
-				copy(want[:], "AGDIAG1\n")
-				want[15], want[39] = 1, 1
+				want := diagnosticFixtureFrame()
 				if err != nil || n != 64 || [64]byte(buf[:64]) != want {
 					t.Fatal("missing or mismatched diagnostic")
 				}
