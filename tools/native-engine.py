@@ -746,8 +746,8 @@ def run():
         parser.error('select one stock failure with --official-baseline')
     stock_case = args.stock_failure[0] if args.stock_failure else None
     component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
-    if args.official_baseline and not (args.lifecycle_components or stock_case):
-        parser.error('official baseline requires ordinary lifecycle-components or one stock failure')
+    if args.official_baseline and not component_mode:
+        parser.error('official baseline requires an exclusive lifecycle mode or one stock failure')
     if component_mode and sum(bool(value) for key, value in vars(args).items() if key != 'official_baseline') != 1:
         parser.error('select one exclusive lifecycle mode; no injection or other study')
     if sum((args.relayd_wiring, args.relayd_health_faults, args.relayd_checker_replacements, args.relayd_generations)) > 1:
@@ -870,7 +870,7 @@ def run():
         if args.lifecycle_source_build:
             with progress.stage('lifecycle_build'):
                 print('Offline compilation of ordinary lifecycle components started.', flush=True)
-                report['lifecycle_build'] = LIFECYCLE.build_guest(guest, work, build_inputs)
+                report['lifecycle_build'] = LIFECYCLE.build_guest(guest, work, build_inputs, official=args.official_baseline)
                 if not report['lifecycle_build']['admitted']:
                     raise RuntimeError('lifecycle compilation failed; partial counts/hash retained')
                 report['native_build'] = True

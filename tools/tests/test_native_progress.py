@@ -266,6 +266,7 @@ class RunnerProgressTests(unittest.TestCase):
                 if '--lifecycle-source-build' in flags:
                     calls[ENGINE.LIFECYCLE.__name__].assert_not_called()
                     lifecycle_builder.assert_called_once()
+                    self.assertEqual(lifecycle_builder.call_args.kwargs['official'], '--official-baseline' in flags)
                     if lifecycle_build_failure:lifecycle_execution.assert_not_called()
                     else:lifecycle_execution.assert_called_once()
                     self.assertEqual(report['scope'], 'ordinary-lifecycle-components-native-build')
@@ -300,7 +301,8 @@ class RunnerProgressTests(unittest.TestCase):
             '--client-identity', '--backend-isolation', '--request-wire']
 
     def test_selected_profiles_complete_exact_plans_without_launching_guest(self):
-        for flags in ([], ['--lifecycle-components'], ['--lifecycle-components', '--official-baseline'], ['--lifecycle-source-build'], self.wire,
+        for flags in ([], ['--lifecycle-components'], ['--lifecycle-components', '--official-baseline'], ['--lifecycle-source-build'],
+                      ['--lifecycle-source-build', '--official-baseline'], self.wire,
                       ['--lab-proxy', '--connector-comparison', '--connector-source-build', '--configured-caddy'],
                       ['--relayd-traffic', '--relayd-generations', '--relayd-signals', '--relayd-contract', '--relayd-body']):
             with self.subTest(flags=flags):

@@ -160,7 +160,10 @@ research-native-request-wire: storage-image-preflight
 	python3 tools/native-engine.py --source-build --lab-proxy --lab-tls --sender-containment --client-identity --backend-isolation --request-wire
 
 # Explicit authenticated stock baseline; ordinary components only.
-.PHONY: research-native-official-lifecycle
+.PHONY: research-native-official-lifecycle research-native-official-lifecycle-build
+research-native-official-lifecycle-build: storage-image-preflight
+	python3 tools/native-engine.py --lifecycle-source-build --official-baseline
+
 research-native-official-lifecycle: storage-image-preflight
 	python3 tools/native-engine.py --lifecycle-components --official-baseline
 
