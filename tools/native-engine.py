@@ -304,7 +304,7 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def parse_native(text, binary_hash):
+def parse_native(text, binary_hash, *, official=False):
     receipts, passed = {}, set()
     for line in text.splitlines():
         if line.startswith('RECEIPT\t'):
@@ -326,8 +326,7 @@ def parse_native(text, binary_hash):
             or receipts['binary'] != binary_hash
             or not re.fullmatch(r'[0-9a-f]{64}', receipts['kernel_sha256'])
             or not receipts['kernel']
-            or receipts['patches'].split(',') != [name.removeprefix('syspatch79-').removesuffix('.tgz')
-                                                  for name in PATCHES.PINS['assets']]):
+            or receipts['patches'].split(',') != PATCHES.installed_ids(official=official)):
         raise ValueError('incomplete/mismatched native receipts or test set')
     return {'receipts': receipts, 'cases': sorted(EXPECTED), 'case_count': len(EXPECTED), 'crs_corpus': parse_crs_corpus(text), 'body_admission': parse_body_admission(text), 'body_http': parse_http_body(text)}
 
@@ -423,7 +422,7 @@ def patch_guest(guest, work, patch_seconds=600, official=False):
             'boot_before': before.decode().strip(), 'boot_after': after.decode().strip()}
 
 
-def engine_guest(guest, work, binary, binary_hash):
+def engine_guest(guest, work, binary, binary_hash, *, official=False):
     with binary.open('rb') as stream:
         transferred = guest.call('set -eu; mkdir /var/aegvium-lab; chmod 755 /var/aegvium-lab; '
                                  'cat > /var/aegvium-lab/engine.test; chmod 555 /var/aegvium-lab/engine.test',
@@ -435,7 +434,7 @@ def engine_guest(guest, work, binary, binary_hash):
         response = guest.call('sh -s', data=script, seconds=180, output=output)
     if response.returncode:
         raise RuntimeError(f'native engine test failed ({response.returncode}); see native.log')
-    return {**parse_native((work / 'native.log').read_text(), binary_hash),
+    return {**parse_native((work / 'native.log').read_text(), binary_hash, official=official),
             'log_sha256': digest(work / 'native.log')}
 
 
@@ -514,14 +513,30 @@ def parse_connector_build(text, source_hash, compiler_hash):
     return values
 
 
-def connector_build_guest(guest, work, inputs):
-    guest.require('set -eu; mkdir /var/aegvium-connector-build; chmod 755 /var/aegvium-connector-build')
+CONNECTOR_MIN_KIB = {'home': 1792 * 1024, 'var': 192 * 1024}
+
+
+def connector_build_guest(guest, work, inputs, *, official=False):
+    build_dir = '/var/aegvium-connector-build'
+    capacity = {}
+    if official:
+        available = LIFECYCLE.stock_capacity(guest)
+        if any(available[key] < minimum for key, minimum in CONNECTOR_MIN_KIB.items()):
+            raise ValueError('insufficient stock connector build capacity')
+        capacity = {'available_kib': available, 'minimum_kib': CONNECTOR_MIN_KIB}
+        build_dir = '/home/aegvium-connector-build'
+        for name in ('compiler', 'source'):
+            if digest(inputs[name]) != inputs[name + '_sha256']:
+                raise ValueError('stock connector build input changed')
+    guest.require(f'set -eu; mkdir {build_dir}; chmod 755 {build_dir}')
     for name, asset in (('go.tar.gz', inputs['compiler']), ('source.tar.gz', inputs['source'])):
         with asset.open('rb') as stream:
-            response = guest.call('set -eu; cat > /var/aegvium-connector-build/' + name, stream=stream, seconds=180)
+            response = guest.call(f'set -eu; cat > {build_dir}/' + name, stream=stream, seconds=180)
         if response.returncode:
             raise RuntimeError('connector native source transfer failed')
     script = (ROOT / 'tools/native/connector-build.sh').read_bytes()
+    script = script.replace(b'BUILD_DIRECTORY', build_dir.encode())
+    script = script.replace(b'EXECUTABLE_SHA256', inputs['compiler_executable_sha256'].encode())
     script = script.replace(b'COMPILER_SHA256', inputs['compiler_sha256'].encode()).replace(b'SOURCE_SHA256', inputs['source_sha256'].encode())
     log = work / 'connector-build.log'
     started = time.monotonic()
@@ -531,10 +546,11 @@ def connector_build_guest(guest, work, inputs):
         raise RuntimeError('connector native compilation failed; partial build log retained')
     values = parse_connector_build(log.read_text(), inputs['source_sha256'], inputs['compiler_executable_sha256'])
     guest.require('set -eu; mkdir /var/aegvium-connector; chmod 755 /var/aegvium-connector; '
-                  'cp /var/aegvium-connector-build/output/compare.test /var/aegvium-connector/compare.test; '
+                  f'cp {build_dir}/output/compare.test /var/aegvium-connector/compare.test; '
+                  'chown root:wheel /var/aegvium-connector/compare.test; '
                   'chmod 555 /var/aegvium-connector/compare.test; '
                   'test "$(sha256 -q /var/aegvium-connector/compare.test)" = "' + values['binary'] + '"')
-    return {'receipts': values, 'installed_verified': True, 'seconds': round(time.monotonic() - started, 3),
+    return {**capacity, 'receipts': values, 'installed_verified': True, 'seconds': round(time.monotonic() - started, 3),
             'build_log_sha256': digest(log)}
 
 
@@ -746,8 +762,12 @@ def run():
         parser.error('select one stock failure with --official-baseline')
     stock_case = args.stock_failure[0] if args.stock_failure else None
     component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
-    if args.official_baseline and not component_mode:
-        parser.error('official baseline requires an exclusive lifecycle mode or one stock failure')
+    stock_connector = args.official_baseline and args.connector_source_build and args.connector_comparison
+    if stock_connector:
+        if sum(bool(value) for value in vars(args).values()) != 3:
+            parser.error('stock connector build excludes all other studies')
+    elif args.official_baseline and not component_mode:
+        parser.error('official baseline requires one supported stock profile')
     if component_mode and sum(bool(value) for key, value in vars(args).items() if key != 'official_baseline') != 1:
         parser.error('select one exclusive lifecycle mode; no injection or other study')
     if sum((args.relayd_wiring, args.relayd_health_faults, args.relayd_checker_replacements, args.relayd_generations)) > 1:
@@ -808,6 +828,9 @@ def run():
                           'post_build_reserve_seconds': LIFECYCLE.POST_BUILD_SECONDS if args.lifecycle_source_build else None,
                           'native_build_deadline_seconds': 2400 if args.lab_tls else 1200 if args.source_build or args.lifecycle_source_build else None,
                           'network': 'restrict=on; dynamic loopback-only SSH; no guest egress'}}
+    if stock_connector:
+        report['scope'] = 'stock-native-connector'
+        report['profile']['connector_build_deadline_seconds'] = 3000
     if stock_case:
         report['scope'] = 'stock-failure-only'
         report['stock_failure_requested'] = stock_case
@@ -906,7 +929,7 @@ def run():
                     raise RuntimeError('checker transfer failed')
                 guest.require('test "$(sha256 -q /var/aegvium-lab-readycheck)" = "' + checker_hash + '"')
                 report['checker'] = {'sha256': checker_hash, 'transfer_verified': True, 'host_cross_built': True}
-                report['native'] = engine_guest(guest, work, binary, binary_hash)
+                report['native'] = engine_guest(guest, work, binary, binary_hash, official=stock_connector)
         if args.relayd_wiring or args.relayd_health_faults or args.relayd_checker_replacements or args.relayd_generations:
             with progress.stage('relayd_wiring'):
                 print('Running connected readiness/forwarding matrix...', flush=True)
@@ -974,13 +997,17 @@ def run():
         if args.connector_source_build:
             with progress.stage('connector_native_build'):
                 print('Offline unprivileged native connector compilation started.', flush=True)
-                report['connector_native_build'] = connector_build_guest(guest, work, connector_inputs)
+                report['connector_native_build'] = connector_build_guest(guest, work, connector_inputs, official=stock_connector)
         if args.connector_comparison:
             with progress.stage('connector_comparison'):
                 print('Running pinned connector request/response/rule-reuse comparison...', flush=True)
                 report['connector_comparison'] = CONNECTOR.guest_run(guest, work, native_binary=report.get('connector_native_build', {}).get('receipts', {}).get('binary'), require_native=args.connector_source_build)
                 if args.connector_source_build:
-                    if not report['connector_comparison']['native_binary'] or report['connector_comparison']['receipts']['uid'] != report['connector_native_build']['receipts']['uid']:
+                    comparison = report['connector_comparison']
+                    build = report['connector_native_build']
+                    if (not build['installed_verified'] or not comparison['native_binary']
+                            or not comparison['admitted']
+                            or any(comparison['receipts'][key] != build['receipts'][key] for key in ('uid', 'binary'))):
                         raise ValueError('native connector build/execution identity mismatch')
         if args.configured_caddy:
             with progress.stage('configured_caddy'):

@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 TOOLS = Path(__file__).resolve().parents[1]
 
@@ -282,6 +282,52 @@ class NativeBuildTests(unittest.TestCase):
                 guest=Guest()
                 with self.assertRaises((ValueError,RuntimeError)):LAB.connector_build_guest(guest,work,inputs)
                 self.assertFalse(any('cp /var/' in c for c in guest.commands))
+
+    def test_stock_connector_gates_capacity_inputs_and_native_install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder).resolve()
+            asset = work/'asset'
+            asset.write_bytes(b'fixture')
+            digest = LAB.digest(asset)
+            inputs = {'compiler': asset, 'source': asset, 'compiler_sha256': digest,
+                      'source_sha256': digest, 'compiler_executable_sha256': 'a'*64}
+            guest = Mock()
+            for key in ('home', 'var'):
+                available = LAB.CONNECTOR_MIN_KIB.copy()
+                available[key] -= 1
+                with patch.object(LAB.LIFECYCLE, 'stock_capacity', return_value=available):
+                    with self.assertRaisesRegex(ValueError, 'capacity'):
+                        LAB.connector_build_guest(guest, work, inputs, official=True)
+            with patch.object(LAB.LIFECYCLE, 'stock_capacity', return_value=LAB.CONNECTOR_MIN_KIB.copy()):
+                for field in ('source_sha256', 'compiler_sha256'):
+                    with self.assertRaisesRegex(ValueError, 'input changed'):
+                        LAB.connector_build_guest(guest, work, {**inputs, field: 'd'*64}, official=True)
+                guest.require.assert_not_called()
+                guest.call.assert_not_called()
+
+                def respond(command, **kw):
+                    if command == 'sh -s':
+                        self.assertEqual(kw['seconds'], 3000)
+                        self.assertIn(b'GOCACHE=/home/aegvium-connector-build/output/cache', kw['data'])
+                        self.assertNotIn(b'/var/aegvium-connector-build', kw['data'])
+                        self.assertNotIn(b'EXECUTABLE_SHA256', kw['data'])
+                        fields = dict(os='OpenBSD 7.9 amd64', version='go1.27.5', compiler='a'*64,
+                                      source=digest, uid='32767', binary='c'*64)
+                        for name, value in fields.items():
+                            kw['output'].write(f'CBUILD\t{name}\t{value}\n'.encode())
+                    else:
+                        self.assertIn('cat > /home/aegvium-connector-build/', command)
+                    return subprocess.CompletedProcess([], 0)
+
+                guest.call.side_effect = respond
+                result = LAB.connector_build_guest(guest, work, inputs, official=True)
+                self.assertEqual(result['available_kib'], LAB.CONNECTOR_MIN_KIB)
+                self.assertTrue(result['installed_verified'])
+                install = guest.require.call_args.args[0]
+                self.assertIn('cp /home/aegvium-connector-build/output/compare.test', install)
+                self.assertIn('chown root:wheel', install)
+                self.assertIn('chmod 555', install)
+                self.assertIn('c'*64, install)
 
     def test_connector_install_uses_only_admitted_native_output(self):
         valid='\n'.join(('CBUILD\tos\tOpenBSD 7.9 amd64','CBUILD\tversion\tgo1.27.5','CBUILD\tcompiler\t'+'a'*64,'CBUILD\tsource\t'+'b'*64,'CBUILD\tuid\t32767','CBUILD\tbinary\t'+'c'*64))

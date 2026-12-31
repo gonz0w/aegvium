@@ -81,15 +81,22 @@ def stock_applicability(cache):
                 separators=(',', ':')).encode()).hexdigest()}
 
 
+def installed_ids(*, official=False):
+    ids = [name.removeprefix('syspatch79-').removesuffix('.tgz') for name in PINS['assets']]
+    if not official:
+        return ids
+    applicable = [name for name in ids if name not in STOCK_INAPPLICABLE]
+    if len(applicable) != 31 or len(ids) != 34:
+        raise ValueError('unreviewed stock patch cohort')
+    return applicable
+
+
 def guest_script(official=False, cache=CACHE):
     script = (ROOT / 'tools/native/patch-openbsd.sh').read_bytes()
     if not official:
         return script, None
     applicability = stock_applicability(cache)
-    expected = [name.removeprefix('syspatch79-').removesuffix('.tgz')
-                for name in PINS['assets'] if name.removeprefix('syspatch79-').removesuffix('.tgz') not in STOCK_INAPPLICABLE]
-    if len(expected) != 31 or len(PINS['assets']) != 34:
-        raise ValueError('unreviewed stock patch cohort')
+    expected = installed_ids(official=True)
     before = b'''[ "$(wc -l < /var/aegvium-lab-patches-installed | tr -d ' ')" = 34 ]'''
     if script.count(before) != 1 or script.count(b'PATCH\\tinstalled\\t34') != 1:
         raise ValueError('stock patch template changed')

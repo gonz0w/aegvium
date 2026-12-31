@@ -92,6 +92,21 @@ class NativeEngineTests(unittest.TestCase):
         for changed in (original.replace(line+'\n',''),original.replace(line,line+'\n'+line)):
             with self.assertRaises(ValueError): LAB.parse_native(changed,'a'*64)
 
+    def test_stock_engine_requires_exact_non_x_patch_receipt(self):
+        inherited = self.valid()
+        full = ','.join(LAB.PATCHES.installed_ids())
+        expected = [item for item in full.split(',') if item not in
+                    ('001_xserver', '020_xserver', '032_xserver')]
+        self.assertEqual(len(expected), 31)
+        stock = inherited.replace(full, ','.join(expected))
+        self.assertEqual(LAB.parse_native(stock, 'a'*64, official=True)['case_count'], 163)
+        with self.assertRaises(ValueError):
+            LAB.parse_native(stock, 'a'*64)
+        for wrong in (full, ','.join(expected[:-1]), ','.join(reversed(expected)),
+                      ','.join(expected[:-1] + ['001_xserver'])):
+            with self.assertRaises(ValueError):
+                LAB.parse_native(inherited.replace(full, wrong), 'a'*64, official=True)
+
     def test_complete_native_receipts_and_cases(self):
         self.assertEqual(LAB.parse_native(self.valid(), 'a' * 64)['case_count'], 163)
 

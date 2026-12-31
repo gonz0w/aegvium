@@ -95,6 +95,19 @@ class BaselineTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, 2)
                 git.assert_not_called()
 
+    def test_stock_connector_requires_exclusive_native_build(self):
+        selected = ['native-engine.py', '--official-baseline', '--connector-comparison']
+        for extra in ([], ['--lab-proxy'], ['--configured-caddy'], ['--source-build'],
+                      ['--inject-failure', 'test'], ['--lifecycle-components'],
+                      ['--stock-failure', 'ssh'], ['--relayd-config']):
+            flags = selected + (['--connector-source-build', *extra] if extra else [])
+            with self.subTest(extra=extra), patch.object(sys, 'argv', flags), \
+                    patch.object(ENGINE, 'git') as git, redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    ENGINE.run()
+                self.assertEqual(error.exception.code, 2)
+                git.assert_not_called()
+
     def test_unsupported_official_profiles_fail_before_preflight(self):
         for flags in ([], ['--source-build'], ['--connector-source-build'], ['--lifecycle-components', '--relayd-config'],
                       ['--lifecycle-source-build', '--inject-failure', 'test'],

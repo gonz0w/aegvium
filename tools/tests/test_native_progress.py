@@ -103,7 +103,7 @@ class ProgressTests(unittest.TestCase):
 
 class RunnerProgressTests(unittest.TestCase):
     def exercise(self, flags, failure=None, checkpoint_failure=False, lifecycle_build_failure=False,
-                 teardown_problem=None, integrity_problem=None, publication_problem=False, stock_fault=None):
+                 teardown_problem=None, integrity_problem=None, publication_problem=False, stock_fault=None, connector_fault=None):
         """Run the actual orchestrator; every guest/process operation is replaced."""
         with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
             root = Path(folder).resolve()
@@ -161,7 +161,9 @@ class RunnerProgressTests(unittest.TestCase):
             engine_calls = {}
             for name in ('source_build_guest', 'engine_guest'):
                 engine_calls[name] = stack.enter_context(patch.object(ENGINE, name, return_value=built))
-            for name in ('relayd_config_guest', 'relayd_contract_guest', 'relayd_traffic_guest', 'connector_build_guest'):
+            connector_builder = stack.enter_context(patch.object(ENGINE, 'connector_build_guest',
+                return_value={**built, 'installed_verified': True}))
+            for name in ('relayd_config_guest', 'relayd_contract_guest', 'relayd_traffic_guest'):
                 stack.enter_context(patch.object(ENGINE, name, return_value={**built, 'admitted': True}))
             modules = [ENGINE.WIRING, ENGINE.SIGNALS, ENGINE.BODY, ENGINE.LAB_PROXY, ENGINE.LAB_TLS,
                        ENGINE.SENDER, ENGINE.CLIENT_IDENTITY, ENGINE.BACKEND_ISOLATION,
@@ -176,6 +178,11 @@ class RunnerProgressTests(unittest.TestCase):
                 return_value={'admitted': not lifecycle_build_failure, 'hashes': {'library': digest, 'control': digest}}))
             lifecycle_execution = stack.enter_context(patch.object(ENGINE.LIFECYCLE, 'execute_guest',
                 return_value={**built, 'admitted': True}))
+            comparison = calls[ENGINE.CONNECTOR.__name__]
+            if connector_fault == 'build':
+                connector_builder.side_effect = RuntimeError('private marker')
+            elif connector_fault == 'identity':
+                comparison.return_value['receipts'] = {'binary': 'e'*64, 'uid': '32767'}
             if failure:
                 calls[ENGINE.LAB_PROXY.__name__].side_effect = failure
             if '--stock-failure' in flags:
@@ -250,6 +257,22 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertEqual(report['progress']['sha256'], hashlib.sha256((work / 'progress.json').read_bytes()).hexdigest())
                 self.assertEqual(report['progress']['result'], journal['result'])
             self.assertEqual(report['teardown']['teardown_verified'], teardown_problem is None)
+            if '--official-baseline' in flags and '--connector-source-build' in flags:
+                self.assertTrue(refresh.call_args.kwargs['official'])
+                self.assertTrue(engine_calls['engine_guest'].call_args.kwargs['official'])
+                self.assertTrue(connector_builder.call_args.kwargs['official'])
+                self.assertFalse(report['native_build'])
+                self.assertEqual(report['scope'], 'stock-native-connector')
+                self.assertEqual(report['profile']['deadline_seconds'], 3600)
+                self.assertEqual(report['profile']['connector_build_deadline_seconds'], 3000)
+                if connector_fault == 'build':
+                    comparison.assert_not_called()
+                else:
+                    self.assertTrue(comparison.call_args.kwargs['require_native'])
+                    self.assertEqual(comparison.call_args.kwargs['native_binary'], digest)
+                for name, call in calls.items():
+                    if name != ENGINE.CONNECTOR.__name__:
+                        call.assert_not_called()
             if '--stock-failure' in flags:
                 for operation in (*engine_calls.values(), lifecycle_builder, lifecycle_execution):
                     operation.assert_not_called()
@@ -310,6 +333,18 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertEqual(status, 0)
                 self.assertTrue(report['passed'])
                 self.assertTrue(all(s['state'] == 'completed' for s in journal['stages']))
+
+    def test_stock_connector_refuses_build_failure_and_execution_drift(self):
+        for fault, phase in ((None, None), ('build', 'connector_native_build'),
+                             ('identity', 'connector_comparison')):
+            with self.subTest(fault=fault):
+                status, report, journal = self.exercise(
+                    ['--official-baseline', '--connector-comparison', '--connector-source-build'],
+                    connector_fault=fault)
+                self.assertEqual(status, int(bool(fault)))
+                self.assertEqual(report['passed'], fault is None)
+                self.assertEqual(report['progress']['stopped_stage'], phase)
+                self.assertTrue(journal['finished'] and journal['teardown_verified'])
 
     def test_failure_interrupt_timeout_skip_later_scopes_and_still_cleanup(self):
         for failure in (RuntimeError('private marker'), KeyboardInterrupt(),
