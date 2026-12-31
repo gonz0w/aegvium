@@ -50,16 +50,20 @@ def stop_supervisor(supervisor, work, duration):
         return result
     try:
         supervisor.communicate(timeout=25)  # Controller EOF requests owned group cleanup.
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt) as error:
+        if isinstance(error, KeyboardInterrupt):
+            result['supervisor_status'] = 'interrupted'
         try:
             supervisor.terminate()  # Signal the known supervisor handle, never a receipt PID.
+        except KeyboardInterrupt:
+            result['supervisor_status'] = 'interrupted'
         except OSError:
             pass
         try:
             supervisor.communicate(timeout=25)
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.TimeoutExpired, KeyboardInterrupt):
             result['supervisor_status'] = 'unacknowledged'
-    if result['supervisor_status'] != 'unacknowledged':
+    if result['supervisor_status'] == 'not-started':
         result['supervisor_status'] = 'completed' if type(supervisor.returncode) is int and supervisor.returncode == 0 else 'failed'
     try:
         started, result['started_receipt_sha256'] = receipt(work / 'teardown.started.json')
@@ -83,7 +87,7 @@ def stop_supervisor(supervisor, work, duration):
             and result['independent_process_absent'] and result['independent_group_absent'])
     except FileNotFoundError:
         result['receipt_status'] = 'missing'
-    except OSError:
+    except (OSError, KeyboardInterrupt):
         result['receipt_status'] = 'unreadable'
     except (ValueError, TypeError, RecursionError):
         result['receipt_status'] = 'invalid'

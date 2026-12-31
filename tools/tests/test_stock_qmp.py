@@ -66,14 +66,14 @@ class FakeSocket:
 
 
 class StockQMPTests(unittest.TestCase):
-    def call(self, chunks, **options):
+    def call(self, chunks, *, arguments=None, **options):
         clock = [100.0]
         connection = FakeSocket(chunks, clock, **options)
         self.addCleanup(lambda: self.assertTrue(connection.closed))
         with patch.object(LAB.socket, 'socket', return_value=connection) as create, patch.object(LAB.time, 'monotonic', side_effect=lambda: clock[0]):
             self.connection = connection
             try:
-                return LAB.qmp(Path('/owned-fixture/qmp.sock'), 'query-status')
+                return LAB.qmp(Path('/owned-fixture/qmp.sock'), 'query-status', arguments)
             finally:
                 self.assertEqual(create.call_args.args, (LAB.socket.AF_UNIX,))
                 self.assertEqual(create.call_count, 1)
@@ -84,6 +84,22 @@ class StockQMPTests(unittest.TestCase):
         self.assertEqual(self.connection.sent, [
             {'execute': 'qmp_capabilities', 'id': 'stock-lab-0'},
             {'execute': 'query-status', 'arguments': {}, 'id': 'stock-lab-1'}])
+
+    def test_outgoing_request_limit_includes_newline(self):
+        request = {'execute': 'query-status', 'arguments': {'padding': ''}, 'id': 'stock-lab-1'}
+        padding = 'x' * (LAB.QMP_FRAME_BYTES - len(json.dumps(request).encode()) - 1)
+        frames = [GREETING, CAPABILITIES, RESULT]
+        self.assertEqual(self.call(frames, arguments={'padding': padding}), {'status': 'paused'})
+        with self.assertRaisesRegex(ValueError, 'request bound'):
+            self.call(frames, arguments={'padding': padding + 'x'})
+        self.assertEqual(len(self.connection.sent), 1)
+
+    def test_nonfinite_arguments_never_reach_the_requested_command(self):
+        for number in (float('nan'), float('inf'), -float('inf')):
+            with self.subTest(number=number):
+                with self.assertRaisesRegex(ValueError, '^owned QEMU control invalid request$'):
+                    self.call([GREETING, CAPABILITIES, RESULT], arguments={'nested': [number]})
+                self.assertEqual(len(self.connection.sent), 1)
 
     def test_coalesced_frames_are_not_lost(self):
         self.assertEqual(self.call([GREETING + CAPABILITIES + RESULT]), {'status': 'paused'})

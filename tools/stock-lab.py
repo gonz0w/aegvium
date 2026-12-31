@@ -112,7 +112,10 @@ def _qmp_exchange(path, command, arguments, deadline):
         for number, request in enumerate(({'execute': 'qmp_capabilities'},
                                            {'execute': command, 'arguments': arguments or {}})):
             request['id'] = 'stock-lab-' + str(number)
-            payload = (json.dumps(request) + '\n').encode()
+            try:
+                payload = (json.dumps(request, allow_nan=False) + '\n').encode()
+            except (ValueError, TypeError, RecursionError):
+                raise ValueError('owned QEMU control invalid request') from None
             if len(payload) > QMP_FRAME_BYTES:
                 raise ValueError('owned QEMU control request bound')
             remaining()

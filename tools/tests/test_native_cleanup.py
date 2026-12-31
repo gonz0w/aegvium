@@ -89,6 +89,28 @@ class CleanupTests(unittest.TestCase):
                     supervisor.terminate.assert_called_once_with()
                     supervisor.kill.assert_not_called()
 
+    def test_interrupted_supervisor_cleanup_never_admits_even_after_recovery(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder).resolve()
+            self.receipts(work)
+            for phase in ('first-wait', 'terminate', 'second-wait'):
+                with self.subTest(phase=phase), patch.object(CLEANUP, 'process_absent', return_value=True):
+                    supervisor = Mock(returncode=0)
+                    supervisor.communicate.side_effect = [
+                        KeyboardInterrupt() if phase == 'first-wait' else OSError(),
+                        KeyboardInterrupt() if phase == 'second-wait' else None]
+                    if phase == 'terminate':
+                        supervisor.terminate.side_effect = KeyboardInterrupt
+                    result = CLEANUP.stop_supervisor(supervisor, work, 900)
+                    self.assertFalse(result['teardown_verified'])
+                    self.assertEqual(result['receipt_status'], 'valid')
+                    self.assertTrue(result['independent_group_absent'])
+                    expected = 'unacknowledged' if phase == 'second-wait' else 'interrupted'
+                    self.assertEqual(result['supervisor_status'], expected)
+                    self.assertEqual(supervisor.communicate.call_count, 2)
+                    supervisor.terminate.assert_called_once_with()
+                    supervisor.kill.assert_not_called()
+
     def test_missing_supervisor_cannot_claim_cleanup(self):
         result = CLEANUP.stop_supervisor(None, Path('/unused-owned-run'), 900)
         self.assertFalse(result['teardown_verified'])

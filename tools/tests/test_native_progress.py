@@ -103,7 +103,7 @@ class ProgressTests(unittest.TestCase):
 
 class RunnerProgressTests(unittest.TestCase):
     def exercise(self, flags, failure=None, checkpoint_failure=False, lifecycle_build_failure=False,
-                 teardown_problem=None, integrity_problem=None, publication_problem=False):
+                 teardown_problem=None, integrity_problem=None, publication_problem=False, stock_fault=None):
         """Run the actual orchestrator; every guest/process operation is replaced."""
         with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
             root = Path(folder).resolve()
@@ -154,8 +154,8 @@ class RunnerProgressTests(unittest.TestCase):
             socket_type.return_value.__enter__.return_value.getsockname.return_value = ('127.0.0.1', 12345)
             guest_type = stack.enter_context(patch.object(ENGINE, 'Guest'))
             guest_type.return_value.call.return_value.returncode = 0
-            stack.enter_context(patch.object(ENGINE, 'rotate', return_value=True))
-            stack.enter_context(patch.object(ENGINE, 'patch_guest', return_value={'admitted': True}))
+            rotate = stack.enter_context(patch.object(ENGINE, 'rotate', return_value=True))
+            refresh = stack.enter_context(patch.object(ENGINE, 'patch_guest', return_value={'admitted': True}))
             built = {'receipts': {'binary': digest, 'uid': '32767'},
                      'build_receipts': {'checker': digest, 'program': digest}}
             engine_calls = {}
@@ -178,6 +178,14 @@ class RunnerProgressTests(unittest.TestCase):
                 return_value={**built, 'admitted': True}))
             if failure:
                 calls[ENGINE.LAB_PROXY.__name__].side_effect = failure
+            if stock_fault:
+                phase, error = stock_fault
+                operations = {'guest_boot': guest_type.return_value.wait, 'fresh_access': rotate,
+                              'patch_refresh': refresh, 'native': calls[ENGINE.LIFECYCLE.__name__]}
+                if error is None:
+                    operations[phase].return_value = {'admitted': False, 'observed_pass_count': 1}
+                else:
+                    operations[phase].side_effect = error
             supervisor = Mock()
             supervisor.returncode = 0
             def cleanup(**kwargs):
@@ -191,6 +199,8 @@ class RunnerProgressTests(unittest.TestCase):
                                 'escalated': False, 'teardown_verified': True}))
             supervisor.communicate.side_effect = cleanup
             supervisor_launch = stack.enter_context(patch.object(ENGINE.subprocess, 'Popen', return_value=supervisor))
+            if teardown_problem == 'receipt-interrupted':
+                stack.enter_context(patch.object(ENGINE.CLEANUP, 'receipt', side_effect=KeyboardInterrupt))
             if teardown_problem == 'nested':
                 stack.enter_context(patch.object(ENGINE.CLEANUP, 'receipt', side_effect=RecursionError))
             if teardown_problem == 'interrupted':
@@ -214,7 +224,7 @@ class RunnerProgressTests(unittest.TestCase):
             with redirect_stdout(output):
                 status = ENGINE.run()
             work = next((root / '.tools/native-runs').iterdir())
-            if teardown_problem in ('malformed', 'nested', 'pid-range'):
+            if teardown_problem in ('malformed', 'nested', 'pid-range', 'receipt-interrupted'):
                 observe.assert_not_called()
             elif teardown_problem == 'interrupted':
                 process.assert_called_once_with(24680, 0)
@@ -249,7 +259,14 @@ class RunnerProgressTests(unittest.TestCase):
                     self.assertEqual(report['profile']['post_build_reserve_seconds'], 180)
                     self.assertEqual(report['profile']['native_build_deadline_seconds'], 1200)
                 else:
-                    calls[ENGINE.LIFECYCLE.__name__].assert_called_once()
+                    if stock_fault:
+                        reached = True
+                        for name, operation in operations.items():
+                            self.assertEqual(operation.call_count, int(reached), name)
+                            if name == phase:
+                                reached = False
+                    else:
+                        calls[ENGINE.LIFECYCLE.__name__].assert_called_once()
                     lifecycle_builder.assert_not_called();lifecycle_execution.assert_not_called()
                     self.assertEqual(report['scope'], 'ordinary-lifecycle-components')
                     self.assertFalse(report['native_build'])
@@ -295,11 +312,54 @@ class RunnerProgressTests(unittest.TestCase):
         row = next(s for s in journal['stages'] if s['name'] == 'lab_proxy')
         self.assertEqual((row['state'], row['error_class']), ('failed', 'checkpoint'))
 
-    def test_injected_test_gate_failure_cannot_pass(self):
-        status, report, journal = self.exercise(['--inject-failure', 'test'])
-        self.assertEqual(status, 1)
-        self.assertFalse(report['passed'])
-        self.assertEqual(journal['stages'][-1]['state'], 'failed')
+    def test_stock_guest_failures_stop_later_operations_and_finish_cleanup(self):
+        phases = ['guest_boot', 'fresh_access', 'patch_refresh', 'native', 'subset_gate']
+        for phase, error, category in (
+                ('guest_boot', TimeoutError(), 'timeout'),
+                ('fresh_access', RuntimeError('private marker'), 'operation'),
+                ('patch_refresh', subprocess.TimeoutExpired(['private marker'], 1), 'timeout'),
+                ('patch_refresh', OSError('private marker'), 'operation'),
+                ('native', KeyboardInterrupt(), 'interrupted'),
+                ('native', OSError('private marker'), 'operation'),
+                ('native', None, 'operation')):
+            with self.subTest(phase=phase, category=category, fault=type(error).__name__):
+                status, report, journal = self.exercise(
+                    ['--lifecycle-components', '--official-baseline'], stock_fault=(phase, error))
+                self.assertEqual(status, 1)
+                self.assertFalse(report['passed'])
+                self.assertNotIn('native_subset_passed', report)
+                self.assertTrue(journal['finished'])
+                self.assertTrue(journal['teardown_verified'])
+                self.assertEqual(report['error_class'], category)
+                self.assertEqual([s['name'] for s in journal['stages']], phases)
+                index = phases.index(phase)
+                state = 'interrupted' if category == 'interrupted' else 'failed'
+                self.assertEqual(journal['result'], state)
+                self.assertEqual([s['state'] for s in journal['stages']],
+                                 ['completed'] * index + [state] + ['not-run'] * (4 - index))
+                self.assertEqual(journal['stages'][index]['error_class'], category)
+                self.assertTrue(all(report[gate] for gate in
+                    ('baseline_unchanged', 'source_unchanged', 'head_unchanged', 'worktree_clean')))
+                if error is None:
+                    self.assertFalse(report['native']['admitted'])
+                    self.assertEqual(report['native']['observed_pass_count'], 1)
+
+    def test_controller_abort_stages_fail_and_finalize(self):
+        for trigger, phase in (('boot', 'guest_boot'), ('ssh', 'guest_boot'),
+                               ('auth', 'fresh_access'), ('transfer', 'patch_refresh'),
+                               ('test', 'subset_gate')):
+            with self.subTest(trigger=trigger):
+                status, report, journal = self.exercise(['--inject-failure', trigger])
+                self.assertEqual(status, 1)
+                self.assertFalse(report['passed'])
+                self.assertTrue(journal['finished'])
+                self.assertTrue(journal['teardown_verified'])
+                self.assertEqual(journal['result'], 'failed')
+                stages = journal['stages']
+                index = next(i for i, row in enumerate(stages) if row['name'] == phase)
+                self.assertEqual(stages[index]['state'], 'failed')
+                self.assertTrue(all(row['state'] == 'completed' for row in stages[:index]))
+                self.assertTrue(all(row['state'] == 'not-run' for row in stages[index+1:]))
 
     def test_final_checkpoint_failure_preserves_report_and_cannot_pass(self):
         status, report, journal = self.exercise(self.wire, checkpoint_failure='final')
@@ -310,7 +370,7 @@ class RunnerProgressTests(unittest.TestCase):
         self.assertFalse(journal['finished'])
 
     def test_teardown_faults_preserve_report_and_integrity(self):
-        for fault in ('malformed', 'nested', 'pid-range', 'interrupted'):
+        for fault in ('malformed', 'nested', 'pid-range', 'interrupted', 'receipt-interrupted'):
             with self.subTest(fault=fault):
                 status, report, journal = self.exercise(['--lifecycle-components'], teardown_problem=fault)
                 self.assertEqual(status, 1)
@@ -325,6 +385,8 @@ class RunnerProgressTests(unittest.TestCase):
                     self.assertTrue(teardown['reported_teardown_verified'])
                     self.assertFalse(teardown['independent_process_absent'])
                     self.assertTrue(teardown['independent_group_absent'])
+                elif fault == 'receipt-interrupted':
+                    self.assertEqual(teardown['receipt_status'], 'unreadable')
                 else:
                     self.assertEqual(teardown['receipt_status'], 'invalid')
 
