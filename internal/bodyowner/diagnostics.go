@@ -6,6 +6,7 @@ import "encoding/binary"
 const diagnosticFrameSize = 64
 
 type diagnosticBatch struct {
+	trace                    phaseTrace
 	events                   [4]auditEvent
 	n                        int
 	lost, overwritten, total uint64
@@ -24,6 +25,7 @@ func (o *Owner) takeDiagnostics() (v diagnosticBatch) {
 	if s.stopped {
 		return v
 	}
+	v.trace = s.trace
 	a := &s.audit
 	v.lost, v.overwritten, v.total, v.prejob = a.lost, a.overwritten, a.total, a.prejob
 	for i := uint8(0); i < a.count && v.n < len(v.events); i++ {
@@ -65,5 +67,6 @@ func (s *diagnosticSequence) frame(v diagnosticBatch, e auditEvent) (p [diagnost
 	if v.prejob {
 		p[42] = 1
 	}
+	v.trace.encode(&p, v, *s)
 	return p, true
 }

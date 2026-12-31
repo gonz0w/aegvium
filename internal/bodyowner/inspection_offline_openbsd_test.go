@@ -89,4 +89,9 @@ func TestOfflineInspectionPhases(t *testing.T) {
 	if v.n != 1 || v.events[0] != (auditEvent{5, 7}) || v.lost != 0 || v.overwritten != 0 {
 		t.Fatal("missing clean terminal event")
 	}
+	var seq diagnosticSequence
+	frame, ok := seq.frame(v, v.events[0])
+	if !ok || string(frame[:8]) != "AGOBS1\n\n" || [3]byte(frame[43:46]) != [3]byte{1, 2, 9} {
+		t.Fatal("missing same-job installed format observations")
+	}
 }

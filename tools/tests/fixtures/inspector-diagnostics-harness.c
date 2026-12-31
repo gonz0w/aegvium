@@ -11,6 +11,18 @@ ssize_t aeg_diag_test_receive(int fd,void *data,size_t n,int flags) {
     if(strcmp(mode,"idle")==0) {errno=EAGAIN;return -1;}
     if(strcmp(mode,"read-error")==0) {errno=EIO;return -1;}
     memcpy(p,diagnostic,64);
+    if(strncmp(mode,"trace",5)==0) {
+        memset(p,0,64);
+        memcpy(p,"AGOBS1\n\n",8);
+        p[15]=p[39]=1;p[40]=5;p[41]=7;p[43]=1;p[44]=2;p[45]=9;
+        if(strcmp(mode,"trace-order")==0) {p[43]=2;p[44]=1;}
+        if(strcmp(mode,"trace-extra")==0) p[46]=1;
+        if(strcmp(mode,"trace-short")==0) return 45;
+        if(strcmp(mode,"trace-stale")==0) p[39]=2;
+        if(strcmp(mode,"trace-loss")==0) p[23]=1;
+        if(strcmp(mode,"trace-dispatch")==0) p[45]=0;
+        return 64;
+    }
     p[15]=(unsigned char)receives;
     if(strcmp(mode,"gap")==0) p[15]=(unsigned char)(receives+2);
     if(strcmp(mode,"duplicate")==0) p[15]=1;
@@ -28,6 +40,7 @@ ssize_t aeg_diag_test_log(int fd,const void *p,size_t n,int flags) {
     const char *text=p;
     if(fd!=10 || !owned[fd] || flags!=(MSG_DONTWAIT|MSG_NOSIGNAL) || n>=512 || n==0 ||
         strncmp(text,"<29>aegvium: qualified=0 source=inspector-reported ",48)!=0) bad++;
+    if((strstr(text," offline_steps=1,2,9")!=NULL)!=(strcmp(mode,"trace")==0)) bad++;
     logs++;
     if(strcmp(mode,"log-error")==0) {errno=EAGAIN;return -1;}
     if(strcmp(mode,"log-short")==0) return (ssize_t)n-1;

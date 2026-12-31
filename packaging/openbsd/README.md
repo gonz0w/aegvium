@@ -116,10 +116,36 @@ loss, gaps, overwrites, invalid frames and pre-job uncertainty. Restart
 creates new owners and resets the counters. A missing or ambiguous event
 leaves delivery unverified. Never generate an extra request to flush it.
 
-The [diagnostic format](../../docs/milestones/M2/LOCAL-STATUS.md) reports a
+The regular [diagnostic format](../../docs/milestones/M2/LOCAL-STATUS.md) reports a
 terminal outcome. It contains no individual phase attestations. Neither a
 clean event nor the component test proves which phases ran for an installed
-request. Keep independent installed phase evidence open.
+request. The offline instrumented build adds the following separate observation.
+
+#### Phase order in the instrumented offline package
+
+For [#22](https://github.com/gonz0w/aegvium/issues/22), require the actual
+Coraza header and body phase returns before dispatch on the same installed
+job. The worker records each existing LastPhase return once, comparing the
+full integer before narrowing. Inside the existing exchange call it records
+dispatch immediately before invoking ExchangeDataSource. The job owns three
+bytes. Missing, repeated, extra or reordered observations cannot form a valid
+triple. No observation influences admission, inspection or forwarding.
+
+The worker copies the trace under the owner lock at terminal insertion.
+The consumer snapshots it with the audit batch. Only sequence and total 1,
+one event, result 5, flags 7 and zero loss or uncertainty can carry the
+[offline envelope](../../docs/milestones/M2/LOCAL-STATUS.md). Subsequent jobs
+are ineligible. There is no new worker, send, retry, timeout or request data.
+The ordinary build has empty trace types. Its frame and shutdown rules stand.
+
+Verify the installed image digests and original process identities across
+each observation interval. Require new owners after restart. Each exchange
+needs a new authenticated challenge response and matching copies of the
+ordered observations below. Dispatch alone cannot establish delivery.
+The observer checks inspector reports and cannot authenticate a dishonest
+emitter. Evidence covers only this exact instrumented build. Roll back by
+discarding the disposable instance after review and reverting instrumentation.
+Retain failures and keep regular qualification separate.
 
 #### Destination-aware readback for the offline fixture
 
@@ -150,7 +176,8 @@ Allow the fixed ten-second observation interval after each probe and
 after retirement. Keep the independent owner identity, status and history
 checks. The observer does not prove who emitted an event. Require the
 final `END` and all five successful summaries. Each exchange needs one
-clean line in each distinct file, identical including the syslog prefix.
+clean line with `offline_steps=1,2,9` in each distinct file, identical
+including the syslog prefix.
 Never collapse duplicate lines within a file or across generations.
 Rotation, prefix changes, repeat markers, unexpected counters, unequal
 copies and extra records fail closed. Absence outside the observation

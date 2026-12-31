@@ -9,7 +9,7 @@ CHECKER = Path(__file__).resolve().parents[1] / 'native/offline33-diagnostic.pl'
 STOCK = '65ba23dc043f0156dc1b9343b82ff20ec96a982f6c742c6a7868828bd706d94f'
 EVENT = ('Dec 30 17:00:00 fixture aegvium: qualified=0 source=inspector-reported '
          'seq=1 lost=0 overwritten=0 total=1 result=5 flags=7 prejob=0 gap=0 '
-         'invalid=0 sink_lost=0 supervisor_phase=1 supervisor_target=0\n')
+         'invalid=0 sink_lost=0 supervisor_phase=1 supervisor_target=0 offline_steps=1,2,9\n')
 OTHER = 'Dec 30 17:00:00 fixture unrelated: ready\n'
 
 
@@ -68,6 +68,13 @@ class OfflineDiagnosticTests(unittest.TestCase):
         self.observe(EVENT, EVENT + 'last message repeated 2 times\n', start,
                      failure='ambiguous log')
         self.observe(EVENT[:-1], EVENT, start, failure='partial log')
+
+    def test_offline_steps(self):
+        start = self.observe()
+        for suffix in ('', ' offline_steps=2,1,9', ' offline_steps=1,2',
+                       ' offline_steps=1,2,9,9', ' offline_steps=1,1,9'):
+            bad = EVENT.replace(' offline_steps=1,2,9', suffix)
+            self.observe(bad, bad, start, failure='invalid diagnostic')
 
     def test_binding(self):
         self.observe(config='0' * 64, failure='unknown routing')

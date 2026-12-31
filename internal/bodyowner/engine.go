@@ -295,7 +295,9 @@ func (j *jobState) checkState(tx types.Transaction, state transactionState, vars
 		}
 		return EngineNone
 	}) || !j.engineCall(false, func() EngineFailure {
-		if state.LastPhase() != phase {
+		got := state.LastPhase()
+		j.trace.phase(got)
+		if got != phase {
 			return EnginePhase
 		}
 		return EngineNone
@@ -405,6 +407,7 @@ func (j *jobState) finishInspection() {
 	j.outcome.Joined = true
 	if dataJob {
 		s.recordDataOutcome(j.outcome)
+		s.trace = j.trace // Same terminal insertion under owner.mu. Only total=1 can encode.
 	}
 	close(j.done)
 	s.mu.Unlock()

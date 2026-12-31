@@ -57,6 +57,7 @@ type Inbound struct{ state *inboundState }
 type Job struct{ state *jobState }
 
 type ownerState struct {
+	trace          phaseTrace
 	mu             sync.Mutex
 	slots          *capacity.Owner
 	stopped        bool
@@ -83,6 +84,7 @@ type inboundState struct {
 }
 
 type jobState struct {
+	trace          phaseTrace
 	owner          *ownerState
 	generation     *generationState
 	lease          *capacity.Lease

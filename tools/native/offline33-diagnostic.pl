@@ -50,7 +50,7 @@ sub delta {
             [A-Za-z0-9_.-]+[ ]aegvium:[ ]qualified=0[ ]source=inspector-reported[ ]
             seq=1[ ]lost=0[ ]overwritten=0[ ]total=1[ ]result=5[ ]flags=7[ ]
             prejob=0[ ]gap=0[ ]invalid=0[ ]sink_lost=0[ ]
-            supervisor_phase=[0-9]{1,10}[ ]supervisor_target=[0-9]{1,10}\z
+            supervisor_phase=[0-9]{1,10}[ ]supervisor_target=[0-9]{1,10}[ ]offline_steps=1,2,9\z
         }x;
     }
     die "unexpected destination count\n" if defined($line) != $expected[$step];
