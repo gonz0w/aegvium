@@ -81,6 +81,20 @@ class BaselineTests(unittest.TestCase):
             with patch.object(BASE.subprocess, 'run', side_effect=subprocess.TimeoutExpired([], 15)):
                 with self.assertRaises(subprocess.TimeoutExpired): BASE.verify_bootstrap(baseline, None)
 
+    def test_stock_failure_is_exclusive_and_requires_official_selection(self):
+        selected = ['--official-baseline', '--stock-failure', 'ssh']
+        cases = [selected[1:], ['--official-baseline', '--stock-failure', 'unknown']]
+        for extra in (['--lifecycle-components'], ['--lifecycle-source-build'], ['--source-build'],
+                      ['--inject-failure', 'ssh'], ['--stock-failure', 'test'], ['--lab-proxy']):
+            cases.append(selected + extra)
+        for flags in cases:
+            with self.subTest(flags=flags), patch.object(sys, 'argv', ['native-engine.py', *flags]), \
+                    patch.object(ENGINE, 'git') as git, redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    ENGINE.run()
+                self.assertEqual(error.exception.code, 2)
+                git.assert_not_called()
+
     def test_unsupported_official_profiles_fail_before_preflight(self):
         for flags in ([], ['--lifecycle-source-build'], ['--source-build'], ['--lifecycle-components', '--relayd-config']):
             with self.subTest(flags=flags), patch.object(sys, 'argv', ['native-engine.py', '--official-baseline', *flags]), patch.object(ENGINE, 'git') as git, redirect_stderr(io.StringIO()):

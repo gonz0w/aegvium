@@ -118,3 +118,37 @@ Require correlated receipts, independent process/group absence, closed disk
 handles and unchanged input/source identities. Keep counts, hashes and
 source identities with the PR. A success covers only these control exchanges.
 Rollback restores the previous host helpers without changing any guest image.
+
+### Stock failure-only mode (#12)
+
+NF-01. Observe three controller aborts separately from one guest process
+failure. Owner approval covers one sequential attempt per case on a signed,
+locally verified candidate. Stop on the first unexpected result. No retries.
+Use a 65 GB combined allocation budget and at most 10 GB additional peak.
+Keep the stock snapshot limits of 900 seconds, two CPUs, 2 GiB and restricted
+loopback management. No changes to the disk pin, guest services, ordinary
+admission, existing injection flags, or application traffic.
+
+NF-02. Require `--official-baseline --stock-failure CASE` alone. Never fall
+back to inherited media. Use a fresh disposable guest for each case. Record
+the requested case before launch and the observed case only at its exact
+checkpoint. Every run must exit 1, publish a failed report and journal, and
+leave later stages unexecuted. The controller must never grant subset success.
+
+| Case | Required observation | Failed stage |
+| --- | --- | --- |
+| ssh | OpenBSD 7.9 amd64 readiness confirmed before access rotation | guest_boot |
+| transfer | Both cross-built binary hashes verified in the guest before execution | native |
+| test | Ordinary 23 parents, 31 subtests and 54 PASS records admitted before final rejection | subset_gate |
+| guest-exit | Fixed unprivileged command reports UID 32767 and exits 42, with no test invocation | native |
+
+NF-03. Host tests reject mixed modes, unsupported cases, premature failures
+and mismatched guest observations. After readiness, all cases except ssh
+require access rotation, the authenticated stock patch cohort and reboot.
+Require matching source, tree, binary inputs where applicable, journal and
+terminal report digests, independent integrity checks and verified process
+and group absence. A nonzero exit alone proves nothing. Keep failed outcomes
+separate from ordinary success evidence. A controlled guest exit covers only
+that process failure. It cannot establish recovery from arbitrary guest faults
+or complete profile acceptance. Rollback removes the separate selector and
+restores the previous transfer helper while preserving the receipts.
