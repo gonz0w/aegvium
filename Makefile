@@ -131,7 +131,10 @@ research-connector-cross: storage-preflight
 research-native-connector: storage-image-preflight
 	python3 tools/native-engine.py --connector-comparison
 
-.PHONY: research-native-connector-build
+.PHONY: research-native-connector-build research-native-official-connector-build
+research-native-official-connector-build: storage-image-preflight
+	python3 tools/native-engine.py --official-baseline --connector-comparison --connector-source-build
+
 research-native-connector-build: storage-image-preflight
 	python3 tools/native-engine.py --connector-comparison --connector-source-build
 
