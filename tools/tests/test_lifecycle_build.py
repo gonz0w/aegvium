@@ -43,6 +43,54 @@ class LifecycleBuildTests(unittest.TestCase):
                 return subprocess.CompletedProcess([],int(transfer_error))
         return Guest()
 
+    def test_stock_capacity_is_checked_before_transfer_and_changes_only_build_root(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            inputs = self.inputs(work)
+            for missing in ('home', 'var', None):
+                with self.subTest(missing=missing):
+                    guest = self.guest(self.log(inputs))
+                    available = LAB.STOCK_MIN_KIB.copy()
+                    if missing:
+                        available[missing] -= 1
+                    with patch.object(LAB, 'stock_capacity', return_value=available):
+                        result = LAB.build_guest(guest, work, inputs, official=True)
+                    self.assertEqual(result['available_kib'], available)
+                    if missing:
+                        self.assertFalse(result['admitted'])
+                        self.assertEqual(result['execution_error_class'], 'capacity')
+                        self.assertEqual(guest.commands, [])
+                        continue
+                    self.assertTrue(result['installed_verified'])
+                    self.assertEqual(guest.timeout, 1200)
+                    self.assertNotIn('/var/aegvium-lifecycle-build', guest.script + str(guest.commands))
+                    self.assertIn('GOCACHE=/home/aegvium-lifecycle-build/output/cache', guest.script)
+                    self.assertEqual(sum('cp /home/aegvium-lifecycle-build/output/' in c and
+                                         '/var/aegvium-lifecycle/' in c for c in guest.commands), 2)
+
+    def test_stock_capacity_rejects_unavailable_or_ambiguous_filesystems(self):
+        def reply(row, status=0, error=b''):
+            return subprocess.CompletedProcess([], status, b'header\n' + row + b'\n', error)
+        home = b'disk 2000000 100 1800000 1% /home'
+        guest = self.guest('')
+        with patch.object(guest, 'call', side_effect=[reply(home), reply(b'root 900000 200000 600000 25% /')]):
+            self.assertEqual(LAB.stock_capacity(guest), {'home': 1800000, 'var': 600000})
+        for bad in (reply(home, 1), reply(home, error=b'warning'), reply(home + b'\n' + home),
+                    reply(home.replace(b'/home', b'/')), reply(b'partial'),
+                    reply(home.replace(b'1800000', b'-1')), reply(home.replace(b'1800000', b'2000000'))):
+            with patch.object(guest, 'call', return_value=bad):
+                with self.assertRaises(ValueError):
+                    LAB.stock_capacity(guest)
+
+    def test_stock_build_failure_skips_execution_and_tears_down(self):
+        status, report, journal = progress.RunnerProgressTests().exercise(
+            ['--official-baseline', '--lifecycle-source-build'], lifecycle_build_failure=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(report['passed'])
+        self.assertEqual(report['progress']['stopped_stage'], 'lifecycle_build')
+        self.assertTrue(journal['teardown_verified'])
+        self.assertNotIn('native', report)
+
     def test_build_receipts_require_both_outputs_and_exact_input_identity(self):
         with tempfile.TemporaryDirectory() as folder:
             inputs=self.inputs(Path(folder));original=self.log(inputs)
@@ -91,6 +139,8 @@ class LifecycleBuildTests(unittest.TestCase):
                 self.assertIn(digest,command);self.assertIn('chown root:wheel',command);self.assertIn('chmod 555',command)
             self.assertEqual(guest.timeout,1200)
             self.assertIn('go test -mod=vendor -p=2 -c',guest.script)
+            self.assertIn('GOCACHE=/var/aegvium-lifecycle-build/output/cache', guest.script)
+            self.assertNotIn('BUILD_DIRECTORY', guest.script)
             self.assertNotIn('-test.run',guest.script)
             self.assertNotIn('engine-repeat',guest.script)
             with self.assertRaises(RuntimeError):LAB.build_guest(self.guest(self.log(inputs),install_error=True),work,inputs)

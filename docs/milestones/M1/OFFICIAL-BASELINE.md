@@ -42,7 +42,7 @@ The owned stock installation completed all seven selected installer entries (`bs
 
 Two host observer corrections are retained privately: the initial inventory counted empty slots as media; the initial boot-prompt observer used the wrong screen row. Before any installer entry, the latter recovery checked the still-pristine disk, performed one deliberate supervised reset and found the exact prompt at row 208. It reused the same owned disk and absolute deadline. Neither correction is an installation retry or unqualified hardware acceptance. The stock ISO's exact missing-signature-list prompt was accepted only after whole-media authentication. First installed boot's online firmware and patch checks failed without a NIC/DNS; offline pinned patch admission remains a separate later gate.
 
-The stock automatic layout gives about 1088 MiB to `/`, 3072 MiB to `/usr`, 2048 MiB to `/home` and 256 MiB swap. Native source-build capacity is unqualified. `make research-native-official-lifecycle` selects only the cross-built ordinary component profile via `--official-baseline --lifecycle-components`; all other official-baseline modes fail before preflight. Existing commands retain the inherited image. Missing or stale official inputs never fall back. The new baseline contains lab-only public-key SSH bootstrap configuration, a locked temporary root password and future virtio DHCP configuration; it carries no WAF service. Stock OS boot services did execute during first boot. No product service or PF-policy test is implied.
+At the original provisioning observation, the stock automatic layout gave about 1088 MiB to `/`, 3072 MiB to `/usr`, 2048 MiB to `/home` and 256 MiB swap. Native source-build capacity was unqualified. See SB-01–03 below for the subsequent experiment. At that revision, `make research-native-official-lifecycle` selected only the cross-built ordinary component profile via `--official-baseline --lifecycle-components`; all other official-baseline modes failed before preflight. Existing commands retain the inherited image. Missing or stale official inputs never fall back. The new baseline contains lab-only public-key SSH bootstrap configuration, a locked temporary root password and future virtio DHCP configuration; it carries no WAF service. Stock OS boot services did execute during first boot. No product service or PF-policy test is implied.
 
 ## Non-X stock patch applicability correction
 
@@ -152,3 +152,32 @@ separate from ordinary success evidence. A controlled guest exit covers only
 that process failure. It cannot establish recovery from arbitrary guest faults
 or complete profile acceptance. Rollback removes the separate selector and
 restores the previous transfer helper while preserving the receipts.
+
+### Stock offline lifecycle source build (#14)
+
+SB-01. Extend NCB-05–08 to the accepted 7.9 amd64 baseline for the ordinary
+engine library and CLI control tests only. Select with
+`make research-native-official-lifecycle-build` and the approved image limits. Continue rejecting mixed modes, injection, connector
+and other source studies. Preserve the original pin and historical results.
+This is a capacity experiment. Keep the connector and full profile gates open.
+
+SB-02. After verified patching and reboot, read available 1 KiB blocks using
+POSIX df output. Require a distinct /home mount with at least 1,536 MiB free
+for the SDK, source, extraction, cache, temporary files and outputs. The
+verified engine and SDK archives plus their regular file contents total about
+308 MiB before filesystem overhead. Require 128 MiB free for installation on
+the filesystem serving /var. These are conservative admission thresholds,
+not measured peaks. Record counts only. Reject missing, malformed or low
+capacity before transferring build inputs. Create the fixed build directory
+exclusively under /home. Keep the inherited build under /var and install only
+verified native outputs into the ordinary /var location in either profile.
+
+SB-03. Preserve the 2,400-second total, 1,200-second compiler ceiling and
+180-second post-build reserve. Use two CPUs, 2 GiB RAM, restricted loopback,
+the pinned offline SDK and vendored inputs. Keep UID 32767, six ordered steps,
+root-owned installation and matching execution hashes. Verify 23 parents,
+31 subtests, 54 PASS records, source/base invariance and independent teardown.
+Exercise exact capacity boundaries, invalid observations, selection, build
+failure and no fallback on the host. One owner-approved stock snapshot after
+signed verification, 65 GB combined allocation and 10 GB additional peak,
+no retry. Rollback restores the stock source-build refusal and retains evidence.

@@ -96,7 +96,9 @@ class BaselineTests(unittest.TestCase):
                 git.assert_not_called()
 
     def test_unsupported_official_profiles_fail_before_preflight(self):
-        for flags in ([], ['--lifecycle-source-build'], ['--source-build'], ['--lifecycle-components', '--relayd-config']):
+        for flags in ([], ['--source-build'], ['--connector-source-build'], ['--lifecycle-components', '--relayd-config'],
+                      ['--lifecycle-source-build', '--inject-failure', 'test'],
+                      ['--lifecycle-source-build', '--connector-comparison']):
             with self.subTest(flags=flags), patch.object(sys, 'argv', ['native-engine.py', '--official-baseline', *flags]), patch.object(ENGINE, 'git') as git, redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit): ENGINE.run()
                 git.assert_not_called()

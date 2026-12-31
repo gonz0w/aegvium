@@ -183,21 +183,48 @@ def parse_build(text, inputs):
     return receipts
 
 
-def build_guest(guest, work, inputs):
+STOCK_MIN_KIB = {'home': 1536 * 1024, 'var': 128 * 1024}
+
+
+def stock_capacity(guest):
+    """Retain only available block counts from the two fixed guest paths."""
+    available = {}
+    for name, mounts in (('home', (b'/home',)), ('var', (b'/', b'/var'))):
+        probe = guest.call('LC_ALL=C df -Pk /' + name)
+        lines = probe.stdout.splitlines()
+        row = lines[1].split() if len(lines) == 2 else []
+        if (probe.returncode or probe.stderr or len(row) != 6 or row[5] not in mounts
+                or not all(field.isdigit() and len(field) <= 12 for field in row[1:4])
+                or int(row[3]) > int(row[1]) - int(row[2])):
+            raise ValueError('stock build capacity unavailable')
+        available[name] = int(row[3])
+    return available
+
+
+def build_guest(guest, work, inputs, *, official=False):
     # Verify both host assets again before transferring either. No cross-build
     # executable is accepted by this path, including after a partial build.
     for name in ('compiler', 'source'):
         with inputs[name].open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != inputs[name + '_sha256']:
                 raise ValueError('lifecycle native build input changed')
-    guest.require('set -eu; mkdir /var/aegvium-lifecycle-build; chmod 755 /var/aegvium-lifecycle-build')
+    build_dir = '/home/aegvium-lifecycle-build' if official else '/var/aegvium-lifecycle-build'
+    capacity = {}
+    if official:
+        available = stock_capacity(guest)
+        capacity = {'available_kib': available, 'minimum_kib': STOCK_MIN_KIB}
+        if any(available[key] < minimum for key, minimum in STOCK_MIN_KIB.items()):
+            return {**capacity, 'admitted': False, 'execution_returncode': None,
+                    'execution_error_class': 'capacity', 'progress': build_progress('')}
+    guest.require(f'set -eu; mkdir {build_dir}; chmod 755 {build_dir}')
     for name, filename in (('compiler', 'go.tar.gz'), ('source', 'source.tar.gz')):
         with inputs[name].open('rb') as stream:
-            response = guest.call('set -eu; cat > /var/aegvium-lifecycle-build/' + filename,
+            response = guest.call(f'set -eu; cat > {build_dir}/' + filename,
                                   stream=stream, seconds=180)
         if response.returncode:
             raise RuntimeError('lifecycle native build transfer failed')
     script = (ROOT / 'tools/native/lifecycle-build.sh').read_bytes()
+    script = script.replace(b'BUILD_DIRECTORY', build_dir.encode())
     for token, key in (('COMPILER_SHA256', 'compiler_sha256'), ('SOURCE_SHA256', 'source_sha256'),
                        ('EXECUTABLE_SHA256', 'compiler_executable_sha256')):
         if not re.fullmatch('[0-9a-f]{64}', inputs[key]):
@@ -214,7 +241,7 @@ def build_guest(guest, work, inputs):
     except TimeoutError:
         reserved = False
     if not reserved:
-        return {'admitted': False, 'execution_returncode': None,
+        return {**capacity, 'admitted': False, 'execution_returncode': None,
                 'execution_error_class': 'budget', 'budget_reserved_before_launch': False,
                 'required_remaining_seconds': required,
                 'build_log_sha256': hashlib.sha256(b'').hexdigest(),
@@ -227,7 +254,7 @@ def build_guest(guest, work, inputs):
         except OSError:
             error_class = 'io'
     text = log.read_text(errors='replace')
-    result = {'admitted': False, 'execution_returncode': code, 'execution_error_class': error_class,
+    result = {**capacity, 'admitted': False, 'execution_returncode': code, 'execution_error_class': error_class,
               'budget_reserved_before_launch': True, 'required_remaining_seconds': required,
               'build_log_sha256': hashlib.sha256(log.read_bytes()).hexdigest(),
               'progress': build_progress(text)}
@@ -242,7 +269,7 @@ def build_guest(guest, work, inputs):
     hashes = {name: receipts[name] for name in ('library', 'control')}
     guest.require('set -eu; mkdir /var/aegvium-lifecycle; chmod 755 /var/aegvium-lifecycle')
     for name, wanted in hashes.items():
-        guest.require('set -eu; cp /var/aegvium-lifecycle-build/output/' + name + '.test /var/aegvium-lifecycle/' + name + '.test; '
+        guest.require(f'set -eu; cp {build_dir}/output/' + name + '.test /var/aegvium-lifecycle/' + name + '.test; '
                       'chown root:wheel /var/aegvium-lifecycle/' + name + '.test; chmod 555 /var/aegvium-lifecycle/' + name + '.test; '
                       'test "$(sha256 -q /var/aegvium-lifecycle/' + name + '.test)" = "' + wanted + '"')
     return {**result, 'admitted': True, 'hashes': hashes, 'installed_verified': True}
