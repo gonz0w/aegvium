@@ -89,3 +89,32 @@ original source and scope; changed QMP integration is not natively qualified.
 This remains ordinary host-control tooling, with no new dependency, baseline
 pin, native profile, installer, service, deployment or adoption change. Broader
 failure coverage, original acceptance boundaries and paused validation stay open.
+
+### Stock controller failure and QMP integration checks (#12)
+
+CF-02/03 follow-up. An interrupt during either supervisor wait, fallback
+termination or receipt read must prevent success. Preserve the two bounded
+waits and known-handle-only termination. Record an interrupted wait or
+termination as `interrupted` even after recovery, a failed final wait as
+`unacknowledged` and an interrupted receipt as `unreadable`. Continue independent
+integrity checks and publication. Host tests simulate stock boot, access,
+patch, execution and partial-result failures. Exercise all five legacy abort
+points separately with fake guests. Neither test path enables injection in the
+stock lifecycle CLI or establishes guest-side fault coverage.
+
+QP-02 follow-up. Reject nonfinite outgoing JSON values before sending the
+requested command. Count the final newline in the outgoing frame limit.
+Existing callers with finite arguments and the wire IDs remain unchanged.
+
+QP-T02. For one owner-approved control check, launch the unchanged stock
+controller paused with verified media, one fresh empty disk and no NIC.
+Impose a five-minute outer limit including cleanup. Before resuming, confirm
+paused state, two CPUs, 2 GiB RAM, the owned writable disk without backing,
+read-only ISO and no network controller. Use the existing QMP helper for
+each inventory request, resume, running observation, pause, paused observation
+and quit. On failure stop dependent work and finalize through the supervisor.
+No reconnect retry, installer interaction, installation or baseline admission.
+Require correlated receipts, independent process/group absence, closed disk
+handles and unchanged input/source identities. Keep counts, hashes and
+source identities with the PR. A success covers only these control exchanges.
+Rollback restores the previous host helpers without changing any guest image.
