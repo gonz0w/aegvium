@@ -100,7 +100,7 @@ def admit(text, hashes):
             'native_source_build': False, 'complete_profile_qualified': False}
 
 
-def guest_run(guest, work, library, library_hash, control, control_hash):
+def transfer_guest(guest, library, library_hash, control, control_hash):
     inputs = {'library': (library, library_hash), 'control': (control, control_hash)}
     for path, wanted in inputs.values():
         if not re.fullmatch('[0-9a-f]{64}', wanted) or hashlib.sha256(path.read_bytes()).hexdigest() != wanted:
@@ -113,6 +113,11 @@ def guest_run(guest, work, library, library_hash, control, control_hash):
         if result.returncode:
             raise RuntimeError('lifecycle binary transfer failed')
         guest.require('test "$(sha256 -q /var/aegvium-lifecycle/' + name + '.test)" = "' + wanted + '"')
+    return hashes
+
+
+def guest_run(guest, work, library, library_hash, control, control_hash):
+    hashes = transfer_guest(guest, library, library_hash, control, control_hash)
     return execute_guest(guest, work, hashes)
 
 

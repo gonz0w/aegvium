@@ -178,6 +178,12 @@ class RunnerProgressTests(unittest.TestCase):
                 return_value={**built, 'admitted': True}))
             if failure:
                 calls[ENGINE.LAB_PROXY.__name__].side_effect = failure
+            if '--stock-failure' in flags:
+                case = flags[flags.index('--stock-failure') + 1]
+                guest_type.return_value.wait.return_value = b'OpenBSD 7.9 amd64\n'
+                transfer = stack.enter_context(patch.object(ENGINE.LIFECYCLE, 'transfer_guest',
+                    return_value={'library': digest, 'control': digest}))
+                guest_type.return_value.call.return_value = subprocess.CompletedProcess([], 42, b'32767\n', b'')
             if stock_fault:
                 phase, error = stock_fault
                 operations = {'guest_boot': guest_type.return_value.wait, 'fresh_access': rotate,
@@ -244,6 +250,15 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertEqual(report['progress']['sha256'], hashlib.sha256((work / 'progress.json').read_bytes()).hexdigest())
                 self.assertEqual(report['progress']['result'], journal['result'])
             self.assertEqual(report['teardown']['teardown_verified'], teardown_problem is None)
+            if '--stock-failure' in flags:
+                for operation in (*engine_calls.values(), lifecycle_builder, lifecycle_execution):
+                    operation.assert_not_called()
+                for name, operation in calls.items():
+                    self.assertEqual(operation.call_count, int(name == ENGINE.LIFECYCLE.__name__ and case == 'test'))
+                self.assertEqual(transfer.call_count, int(case in ('transfer', 'guest-exit')))
+                self.assertEqual(guest_type.return_value.call.call_count, int(case == 'guest-exit'))
+                self.assertEqual(rotate.call_count, int(case != 'ssh'))
+                self.assertEqual(refresh.call_count, int(case != 'ssh'))
             if '--lifecycle-components' in flags or '--lifecycle-source-build' in flags:
                 for call in engine_calls.values():call.assert_not_called()
                 for name, call in calls.items():
@@ -311,6 +326,42 @@ class RunnerProgressTests(unittest.TestCase):
         self.assertEqual(status, 1)
         row = next(s for s in journal['stages'] if s['name'] == 'lab_proxy')
         self.assertEqual((row['state'], row['error_class']), ('failed', 'checkpoint'))
+
+    def test_stock_failure_checkpoints_never_grant_success(self):
+        for case, stage in [('ssh', 'guest_boot'), ('transfer', 'native'),
+                            ('test', 'subset_gate'), ('guest-exit', 'native')]:
+            with self.subTest(case=case):
+                status, report, journal = self.exercise(['--official-baseline', '--stock-failure', case])
+                self.assertEqual(status, 1)
+                self.assertFalse(report['passed'])
+                self.assertNotIn('native_subset_passed', report)
+                self.assertEqual(report['scope'], 'stock-failure-only')
+                self.assertEqual(report['stock_guest_os'], 'OpenBSD 7.9 amd64')
+                self.assertEqual(report['stock_failure_requested'], case)
+                self.assertEqual(report['stock_failure_observed'], case)
+                self.assertEqual(report['progress']['stopped_stage'], stage)
+                self.assertEqual(journal['result'], 'failed')
+                self.assertTrue(journal['finished'] and journal['teardown_verified'])
+                self.assertEqual('transfer_hashes' in report, case in ('transfer', 'guest-exit'))
+                self.assertEqual('native' in report, case == 'test')
+                if case == 'guest-exit':
+                    self.assertEqual(report['guest_exit'], {'uid': 32767, 'returncode': 42})
+
+    def test_stock_failure_requires_the_requested_observation(self):
+        status, report, journal = self.exercise(['--official-baseline', '--stock-failure', 'test'],
+                                                stock_fault=('native', OSError('private marker')))
+        self.assertEqual(status, 1)
+        self.assertNotIn('stock_failure_observed', report)
+        self.assertEqual(report['progress']['stopped_stage'], 'native')
+        self.assertTrue(journal['teardown_verified'])
+        for code, output, err in [(0, b'32767\n', b''), (255, b'', b''), (42, b'0\n', b''),
+                                  (42, b'32767\n', b'unexpected')]:
+            with self.subTest(code=code, output=output, err=err):
+                guest, report = Mock(), {}
+                guest.call.return_value = subprocess.CompletedProcess([], code, output, err)
+                with self.assertRaisesRegex(RuntimeError, 'unexpected stock guest exit'):
+                    ENGINE.observe_guest_exit(guest, report)
+                self.assertEqual(report, {})
 
     def test_stock_guest_failures_stop_later_operations_and_finish_cleanup(self):
         phases = ['guest_boot', 'fresh_access', 'patch_refresh', 'native', 'subset_gate']

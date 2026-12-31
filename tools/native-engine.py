@@ -701,9 +701,24 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
 
 
+def stock_abort(report, case):
+    """Only record an observation once its exact prerequisite has completed."""
+    report['stock_failure_observed'] = case
+    raise RuntimeError('stock failure checkpoint: ' + case)
+
+
+def observe_guest_exit(guest, report):
+    response = guest.call("su -m nobody -c 'id -u && exit 42'")
+    if response.returncode != 42 or response.stdout != b'32767\n' or response.stderr:
+        raise RuntimeError('unexpected stock guest exit evidence')
+    report['guest_exit'] = {'uid': 32767, 'returncode': 42}
+    stock_abort(report, 'guest-exit')
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inject-failure', choices=('boot', 'ssh', 'auth', 'transfer', 'test'))
+    parser.add_argument('--stock-failure', action='append', choices=('ssh', 'transfer', 'test', 'guest-exit'))
     parser.add_argument('--source-build', action='store_true')
     parser.add_argument('--lifecycle-components', action='store_true')
     parser.add_argument('--official-baseline', action='store_true')
@@ -727,9 +742,12 @@ def run():
     parser.add_argument('--relayd-health-faults', action='store_true')
     parser.add_argument('--relayd-wiring', action='store_true')
     args = parser.parse_args()
-    component_mode = args.lifecycle_components or args.lifecycle_source_build
-    if args.official_baseline and not args.lifecycle_components:
-        parser.error('official baseline requires ordinary lifecycle-components; other profiles unqualified')
+    if args.stock_failure and (len(args.stock_failure) != 1 or not args.official_baseline):
+        parser.error('select one stock failure with --official-baseline')
+    stock_case = args.stock_failure[0] if args.stock_failure else None
+    component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
+    if args.official_baseline and not (args.lifecycle_components or stock_case):
+        parser.error('official baseline requires ordinary lifecycle-components or one stock failure')
     if component_mode and sum(bool(value) for key, value in vars(args).items() if key != 'official_baseline') != 1:
         parser.error('select one exclusive lifecycle mode; no injection or other study')
     if sum((args.relayd_wiring, args.relayd_health_faults, args.relayd_checker_replacements, args.relayd_generations)) > 1:
@@ -790,6 +808,9 @@ def run():
                           'post_build_reserve_seconds': LIFECYCLE.POST_BUILD_SECONDS if args.lifecycle_source_build else None,
                           'native_build_deadline_seconds': 2400 if args.lab_tls else 1200 if args.source_build or args.lifecycle_source_build else None,
                           'network': 'restrict=on; dynamic loopback-only SSH; no guest egress'}}
+    if stock_case:
+        report['scope'] = 'stock-failure-only'
+        report['stock_failure_requested'] = stock_case
     if build_inputs:
         report['native_build_inputs'] = {key: value for key, value in build_inputs.items() if key not in ('compiler', 'source')}
     if connector_inputs:
@@ -817,7 +838,11 @@ def run():
             if args.inject_failure == 'boot':
                 raise RuntimeError('injected boot failure after owned launch')
             guest = Guest(config, expires)
-            guest.wait('uname -srm', lambda value: value.strip() == b'OpenBSD 7.9 amd64', 240)
+            identity = guest.wait('uname -srm', lambda value: value.strip() == b'OpenBSD 7.9 amd64', 240)
+            if stock_case:
+                report['stock_guest_os'] = identity.strip().decode('ascii')
+            if stock_case == 'ssh':
+                stock_abort(report, 'ssh')
             if args.inject_failure == 'ssh':
                 raise RuntimeError('injected SSH failure after readiness')
         with progress.stage('fresh_access'):
@@ -855,8 +880,13 @@ def run():
                 report['native']['native_source_build'] = True
                 if not report['native']['admitted']:
                     raise RuntimeError('native-built lifecycle component admission failed')
-            elif args.lifecycle_components:
+            elif args.lifecycle_components or stock_case:
                 control = ROOT / '.tools/research/labcontrol-openbsd-amd64.test'
+                if stock_case in ('transfer', 'guest-exit'):
+                    report['transfer_hashes'] = LIFECYCLE.transfer_guest(guest, binary, binary_hash, control, digest(control))
+                    if stock_case == 'transfer':
+                        stock_abort(report, 'transfer')
+                    observe_guest_exit(guest, report)
                 report['native'] = LIFECYCLE.guest_run(guest, work, binary, binary_hash, control, digest(control))
                 if not report['native']['admitted']:
                     raise RuntimeError('ordinary lifecycle component admission failed; partial counts/hash retained')
@@ -956,6 +986,10 @@ def run():
             with progress.stage('configured_caddy'):
                 report['configured_caddy'] = CONFIGURED.guest_run(guest, work, report['connector_comparison']['receipts']['binary'], report['connector_comparison']['native_binary'])
         with progress.stage('subset_gate'):
+            if stock_case == 'test':
+                stock_abort(report, 'test')
+            if stock_case:
+                raise RuntimeError('stock failure checkpoint missed')
             if args.inject_failure == 'test':
                 raise RuntimeError('injected test-stage failure')
             report['native_subset_passed'] = True
@@ -965,7 +999,7 @@ def run():
     finally:
         report['teardown'] = CLEANUP.stop_supervisor(supervisor, work, duration)
         CLEANUP.integrity(report, image, baseline['image_sha256'], source, ROOT, digest, git)
-        report['passed'] = bool(report.get('native_subset_passed') and 'error' not in report
+        report['passed'] = bool(not stock_case and report.get('native_subset_passed') and 'error' not in report
                                 and 'cleanup_error' not in report
                                 and report.get('teardown', {}).get('teardown_verified')
                                 and report['baseline_unchanged'] and report['source_unchanged']
