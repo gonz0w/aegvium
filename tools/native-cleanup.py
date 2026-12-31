@@ -18,7 +18,7 @@ def process_absent(pid, group=False):
         (os.killpg if group else os.kill)(pid, 0)
     except ProcessLookupError:
         return True
-    except OSError:
+    except (OSError, OverflowError, KeyboardInterrupt):
         return False
     return False
 
@@ -64,7 +64,8 @@ def stop_supervisor(supervisor, work, duration):
     try:
         started, result['started_receipt_sha256'] = receipt(work / 'teardown.started.json')
         final, result['receipt_sha256'] = receipt(work / 'teardown.json')
-        if (set(started) != {'pid'} or type(started['pid']) is not int or started['pid'] <= 1
+        # The supported hosts use signed 32-bit pid_t for both observations.
+        if (set(started) != {'pid'} or type(started['pid']) is not int or not 1 < started['pid'] < 2**31
                 or set(final) != {'pid', 'returncode', 'reason', 'deadline_seconds', 'escalated', 'teardown_verified'}
                 or type(final['pid']) is not int or final['pid'] != started['pid']
                 or type(final['returncode']) is not int or type(final['deadline_seconds']) is not int
@@ -72,19 +73,19 @@ def stop_supervisor(supervisor, work, duration):
                 or final['reason'] not in ('child-exit', 'controller-eof', 'deadline', 'signal')
                 or type(final['escalated']) is not bool or type(final['teardown_verified']) is not bool):
             raise ValueError('invalid teardown receipt')
+        result['reported_teardown_verified'] = final.pop('teardown_verified')
         result.update(final)
-        result['reported_teardown_verified'] = final['teardown_verified']
         result['receipt_status'] = 'valid'
         result['independent_process_absent'] = process_absent(final['pid'])
         result['independent_group_absent'] = process_absent(final['pid'], group=True)
-        result['teardown_verified'] = bool(final['teardown_verified']
+        result['teardown_verified'] = bool(result['reported_teardown_verified']
             and result['supervisor_status'] == 'completed'
             and result['independent_process_absent'] and result['independent_group_absent'])
     except FileNotFoundError:
         result['receipt_status'] = 'missing'
     except OSError:
         result['receipt_status'] = 'unreadable'
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):
         result['receipt_status'] = 'invalid'
     return result
 

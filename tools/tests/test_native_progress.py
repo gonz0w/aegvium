@@ -183,14 +183,21 @@ class RunnerProgressTests(unittest.TestCase):
             def cleanup(**kwargs):
                 work = next((root / '.tools/native-runs').iterdir())
                 after_cleanup.append(True)
-                (work / 'teardown.started.json').write_text(json.dumps({'pid': 24680}))
+                pid = 2**31 if teardown_problem == 'pid-range' else 24680
+                (work / 'teardown.started.json').write_text(json.dumps({'pid': pid}))
                 (work / 'teardown.json').write_text('{' if teardown_problem == 'malformed' else
-                    json.dumps({'pid': 24680, 'returncode': 0, 'reason': 'controller-eof',
+                    json.dumps({'pid': pid, 'returncode': 0, 'reason': 'controller-eof',
                                 'deadline_seconds': int(supervisor_launch.call_args.args[0][3]),
                                 'escalated': False, 'teardown_verified': True}))
             supervisor.communicate.side_effect = cleanup
             supervisor_launch = stack.enter_context(patch.object(ENGINE.subprocess, 'Popen', return_value=supervisor))
-            stack.enter_context(patch.object(ENGINE.CLEANUP, 'process_absent', return_value=True))
+            if teardown_problem == 'nested':
+                stack.enter_context(patch.object(ENGINE.CLEANUP, 'receipt', side_effect=RecursionError))
+            if teardown_problem == 'interrupted':
+                process = stack.enter_context(patch.object(ENGINE.CLEANUP.os, 'kill', side_effect=KeyboardInterrupt))
+                group = stack.enter_context(patch.object(ENGINE.CLEANUP.os, 'killpg', side_effect=ProcessLookupError))
+            else:
+                observe = stack.enter_context(patch.object(ENGINE.CLEANUP, 'process_absent', return_value=True))
             publication = []
             if checkpoint_failure or publication_problem:
                 real_save = PROGRESS.atomic_json
@@ -207,6 +214,11 @@ class RunnerProgressTests(unittest.TestCase):
             with redirect_stdout(output):
                 status = ENGINE.run()
             work = next((root / '.tools/native-runs').iterdir())
+            if teardown_problem in ('malformed', 'nested', 'pid-range'):
+                observe.assert_not_called()
+            elif teardown_problem == 'interrupted':
+                process.assert_called_once_with(24680, 0)
+                group.assert_called_once_with(24680, 0)
             if publication_problem:
                 report = publication[0]
                 self.assertFalse((work / 'report.json').exists())
@@ -297,13 +309,24 @@ class RunnerProgressTests(unittest.TestCase):
         self.assertNotIn('progress', report)
         self.assertFalse(journal['finished'])
 
-    def test_malformed_teardown_preserves_report_and_integrity(self):
-        status, report, journal = self.exercise(['--lifecycle-components'], teardown_problem='malformed')
-        self.assertEqual(status, 1)
-        self.assertFalse(report['passed'])
-        self.assertTrue(report['baseline_unchanged'])
-        self.assertTrue(report['source_unchanged'])
-        self.assertTrue(journal['finished'])
+    def test_teardown_faults_preserve_report_and_integrity(self):
+        for fault in ('malformed', 'nested', 'pid-range', 'interrupted'):
+            with self.subTest(fault=fault):
+                status, report, journal = self.exercise(['--lifecycle-components'], teardown_problem=fault)
+                self.assertEqual(status, 1)
+                self.assertFalse(report['passed'])
+                for gate in ('baseline_unchanged', 'source_unchanged', 'head_unchanged', 'worktree_clean'):
+                    self.assertTrue(report[gate])
+                    self.assertEqual(report['integrity']['gates'][gate], 'passed')
+                self.assertTrue(journal['finished'])
+                teardown = report['teardown']
+                if fault == 'interrupted':
+                    self.assertEqual(teardown['receipt_status'], 'valid')
+                    self.assertTrue(teardown['reported_teardown_verified'])
+                    self.assertFalse(teardown['independent_process_absent'])
+                    self.assertTrue(teardown['independent_group_absent'])
+                else:
+                    self.assertEqual(teardown['receipt_status'], 'invalid')
 
     def test_independent_integrity_failures_still_finalize_and_cannot_pass(self):
         for name in ('baseline', 'source', 'head', 'worktree'):

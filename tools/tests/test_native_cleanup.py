@@ -96,11 +96,10 @@ class CleanupTests(unittest.TestCase):
 
     def test_absence_observation_never_sends_terminating_signals(self):
         for group in (False, True):
-            for state in ('absent', 'present', 'unknown'):
-                with self.subTest(group=group, state=state):
-                    effect = ProcessLookupError() if state == 'absent' else PermissionError() if state == 'unknown' else None
+            for effect in (ProcessLookupError, None, PermissionError, OverflowError, KeyboardInterrupt):
+                with self.subTest(group=group, effect=effect):
                     with patch.object(os, 'kill', side_effect=effect) as process, patch.object(os, 'killpg', side_effect=effect) as process_group:
-                        self.assertEqual(CLEANUP.process_absent(24680, group), state == 'absent')
+                        self.assertEqual(CLEANUP.process_absent(24680, group), effect is ProcessLookupError)
                     selected, other = (process_group, process) if group else (process, process_group)
                     selected.assert_called_once_with(24680, 0)
                     other.assert_not_called()
