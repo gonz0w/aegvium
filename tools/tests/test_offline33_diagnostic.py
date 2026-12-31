@@ -30,14 +30,30 @@ class OfflineDiagnosticTests(unittest.TestCase):
         self.assertEqual(run.stderr, '')
         summary, checkpoint = run.stdout.splitlines()
         stage = len(mark) and int(mark[0])
-        name = ['begin', 'first', 'restart', 'second', 'stopped'][stage]
-        n = stage % 2
+        name = ['prestart', 'begin', 'first', 'restart', 'second', 'stopped'][stage]
+        n = int(stage in (2, 4))
         self.assertEqual(summary, f'DIAG stage={name} daemon={n} messages={n} logical={n}')
         return checkpoint.split()
 
+    def begin(self, left='', right=''):
+        return self.observe(left, right, self.observe(left, right))
+
+    def test_stopped_prefix_and_startup(self):
+        repeat = 'last message repeated 2 times\n'
+        boot = OTHER + repeat
+        mark = self.observe(OTHER, boot)
+        start = self.observe(OTHER, boot + OTHER, mark)
+        self.observe(OTHER + EVENT, boot + OTHER + EVENT, start)
+        self.observe(OTHER, boot + repeat, mark, failure='ambiguous log')
+        self.observe(OTHER, boot.upper(), mark, failure='changed baseline')
+        self.observe(OTHER + EVENT, boot + EVENT, mark, failure='unexpected destination count')
+        self.observe(OTHER, boot + EVENT, failure='prior diagnostic')
+        self.observe(OTHER, boot + 'aegvium: incomplete\n', failure='prior diagnostic')
+        self.observe(OTHER, boot + '\0\n', failure='ambiguous log')
+
     def test_two_fresh_owners_with_identical_events(self):
         # Mirror the retained counts and equality, without replaying guest data.
-        start = self.observe(OTHER)
+        start = self.begin(OTHER)
         first = self.observe(OTHER + EVENT, EVENT, start)
         restart = self.observe(OTHER + EVENT, EVENT + OTHER, first)
         left, right = OTHER + EVENT * 2, EVENT + OTHER + EVENT
@@ -47,17 +63,17 @@ class OfflineDiagnosticTests(unittest.TestCase):
             self.observe(a + EVENT, b + EVENT, checkpoint, failure='unexpected destination count')
 
     def test_missing_extra_or_unpaired(self):
-        start = self.observe()
+        start = self.begin()
         for a, b in [('', ''), ('', EVENT), (EVENT, '')]:
             self.observe(a, b, start, failure='unexpected destination count')
         for a, b in [(2, 0), (2, 1), (1, 2), (2, 2)]:
             self.observe(EVENT * a, EVENT * b, start, failure='duplicate in destination')
         self.observe(EVENT, EVENT.replace('17:00', '17:01'), start,
                      failure='different destination records')
-        self.observe(EVENT, EVENT, failure='unexpected destination count')
+        self.observe(EVENT, EVENT, failure='prior diagnostic')
 
     def test_classification_and_loss(self):
-        start = self.observe()
+        start = self.begin()
         for field in ('qualified', 'seq', 'lost', 'overwritten', 'total', 'result',
                       'flags', 'prejob', 'gap', 'invalid', 'sink_lost'):
             bad = EVENT.replace(' ' + field + '=', ' ' + field + '=9')
@@ -70,7 +86,7 @@ class OfflineDiagnosticTests(unittest.TestCase):
         self.observe(EVENT[:-1], EVENT, start, failure='partial log')
 
     def test_offline_steps(self):
-        start = self.observe()
+        start = self.begin()
         for suffix in ('', ' offline_steps=2,1,9', ' offline_steps=1,2',
                        ' offline_steps=1,2,9,9', ' offline_steps=1,1,9'):
             bad = EVENT.replace(' offline_steps=1,2,9', suffix)
@@ -79,10 +95,10 @@ class OfflineDiagnosticTests(unittest.TestCase):
     def test_binding(self):
         self.observe(config='0' * 64, failure='unknown routing')
         self.observe(ids=('1,2', '1,2'), failure='aliased destinations')
-        start = self.observe(OTHER, OTHER)
+        start = self.begin(OTHER, OTHER)
         for left in ('', OTHER.upper() + EVENT):
             self.observe(left, OTHER + EVENT, start, failure='changed baseline')
         self.observe(OTHER + EVENT, OTHER + EVENT, start, ids=('2,2', '1,3'),
                      failure='changed baseline')
-        self.observe(OTHER, OTHER, ['2', *start[1:]], failure='changed baseline')
+        self.observe(OTHER, OTHER, ['3', *start[1:]], failure='changed baseline')
         self.observe(mark=['END'], failure='invalid checkpoint')

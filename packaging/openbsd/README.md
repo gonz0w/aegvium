@@ -157,7 +157,13 @@ reviewed media. Priority 29 (daemon.notice) matches both `daemon.info` and
 the notice selector for messages. The second messages rule covers other
 facilities. An unknown configuration stops this check.
 
-Use a fresh guest. Run the observer with base Perl before the first probe.
+Use a fresh guest after probe media detachment. Before manual startup,
+verify both owners are clean, both histories empty, the service disabled
+and all four processes absent. Run the observer with base Perl now.
+The prestart checkpoint binds both complete boot logs by identity, length
+and digest. Reject prior Aegvium diagnostics, partial lines and NUL bytes.
+A boot repeat marker may exist only in this verified stopped prefix.
+Every subsequent interval, including startup, rejects all repeat markers.
 Supply no arguments at this first checkpoint. At each subsequent checkpoint
 pass the three values on the previous second output line as separate
 arguments, unchanged and in order. Keep checkpoints private. Stop on any
@@ -166,7 +172,8 @@ or issue another request to obtain a result.
 
 | Stage | Observation | Required new entries per file |
 | --- | --- | --- |
-| begin | Both original owners verified, before first exchange | 0 since log creation |
+| prestart | Verified stopped, before first start | 0 since log creation |
+| begin | Both original owners verified, before first exchange | 0 since prestart |
 | first | After first exchange, same owners still running | 1 |
 | restart | New owners verified, before second exchange | 0 |
 | second | After second exchange, same new owners still running | 1 |
@@ -175,13 +182,19 @@ or issue another request to obtain a result.
 Allow the fixed ten-second observation interval after each probe and
 after retirement. Keep the independent owner identity, status and history
 checks. The observer does not prove who emitted an event. Require the
-final `END` and all five successful summaries. Each exchange needs one
+final `END` and all six successful summaries. Each exchange needs one
 clean line with `offline_steps=1,2,9` in each distinct file, identical
 including the syslog prefix.
 Never collapse duplicate lines within a file or across generations.
-Rotation, prefix changes, repeat markers, unexpected counters, unequal
+Rotation, prefix changes, repeat markers after prestart, unexpected counters, unequal
 copies and extra records fail closed. Absence outside the observation
 window and exactly-once sender behavior cannot be inferred.
+
+At `c2f85e2` the first post-start check found an ambiguous log before
+any probe. Readback found one repeat marker in messages. The run lacked
+a stopped log checkpoint and cannot establish when that marker appeared.
+Keep this failed result. If stopping early after one start, verify both
+complete two-record histories separately. Cleanup cannot qualify a probe.
 
 The earlier aggregate checker returned 1 twice at `bdeeb93`. Its retained
 readback showed one identical copy per destination in each interval.

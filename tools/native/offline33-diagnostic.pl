@@ -7,8 +7,8 @@ use Fcntl qw(O_RDONLY O_NOFOLLOW S_ISREG);
 
 # The signed base80 etc.tgz routes <29> (daemon.notice) to both files.
 my $stock = '65ba23dc043f0156dc1b9343b82ff20ec96a982f6c742c6a7868828bd706d94f';
-my @steps = qw(begin first restart second stopped);
-my @expected = (0, 1, 0, 1, 0);
+my @steps = qw(prestart begin first restart second stopped);
+my @expected = (0, 0, 1, 0, 1, 0);
 
 sub snapshot {
     my ($path) = @_;
@@ -40,7 +40,10 @@ sub delta {
         $offset = $len;
     }
     my $text = substr($buf, $offset);
-    die "ambiguous log\n" if $text =~ /last message repeated/i || $text =~ /\0/;
+    # The controller establishes stopped owners and empty histories before
+    # prestart. Bind the whole boot prefix, then check every appended byte.
+    die "ambiguous log\n" if $text =~ /\0/ || ($step && $text =~ /last message repeated/i);
+    die "prior diagnostic\n" if !$step && $text =~ /aegvium:|inspector-reported/i;
     my $line;
     while ($text =~ /^([^\n]*(?:inspector-reported|aegvium: qualified=)[^\n]*)$/mg) {
         die "duplicate in destination\n" if defined $line;
@@ -63,14 +66,14 @@ sub observe {
     die "aliased destinations\n" if $daemon->[0] eq $messages->[0];
     my $step = 0;
     if (@args) {
-        die "invalid checkpoint\n" unless @args == 3 && $args[0] =~ /\A[1-4]\z/;
+        die "invalid checkpoint\n" unless @args == 3 && $args[0] =~ /\A[1-5]\z/;
         $step = shift @args;
     }
     my ($left, $a) = delta($step, $daemon, $args[0]);
     my ($right, $b) = delta($step, $messages, $args[1]);
     my $n = $expected[$step];
     die "different destination records\n" if $n && $left ne $right;
-    my $next = $step == 4 ? 'END' : join(' ', $step + 1, $a, $b);
+    my $next = $step == $#steps ? 'END' : join(' ', $step + 1, $a, $b);
     return "DIAG stage=$steps[$step] daemon=$n messages=$n logical=$n\n$next\n";
 }
 
