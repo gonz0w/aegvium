@@ -40,6 +40,167 @@ uses fresh media and a new target, never an in-place history reset. The
 idle component test and this package build cannot establish installed
 lifecycle behavior or traffic handling.
 
+## One benign exchange in a disposable VM
+
+Use [the offline probe](../../tools/offline33smoke) only with a new
+`aegvium-offline` instance. The regular package still refuses activation.
+The probe never starts a service, changes a route or reads installed
+appliance credentials. It accepts no destination, request or policy input.
+
+Build from the reviewed source with the pinned toolchain. The tagged command
+is absent from both package manifests. A cross-build only prepares a tool.
+
+```sh
+GOOS=openbsd GOARCH=amd64 CGO_ENABLED=0 sh tools/run-contract-go.sh build \
+  -trimpath -buildvcs=false -tags aegvium_offline33,aegvium_smoke_test \
+  -o .tools/offline33-smoke ./tools/offline33smoke/cmd
+```
+
+1. In an isolated OpenBSD 8.0 amd64 builder, run `offline33-smoke prepare`
+   as an unprivileged fixture user in a fresh private directory (0700).
+   Keep it outside the checkout. Failures require a fresh directory.
+   Each run creates distinct short-lived identities and one generation.
+2. Pass only the 18 files under `instance/` to the existing offline site
+   composer. Keep the four `probe/` files separate from the site, package
+   and installer. They contain the synthetic origin key, its certificate
+   and two verification roots. Keep both directories private. Never publish
+   the resulting ISO. Use the signed media and fresh-target checks above.
+3. For the separate data check, transfer only the verified probe executable
+   and that instance's `probe/` directory to the disposable guest. Use an
+   unprivileged fixture identity separate from both service users. Preserve
+   0700 on the directory and 0400 on its four files, owned by that identity.
+   Detach transfer media. Do not attach a network or share host directories.
+4. After the isolated service is running, run `offline33-smoke check` from
+   `probe/`. The tool binds one loopback origin, connects once to the fixed
+   TLS frontend and requires a verified client role at the origin. It checks
+   the expected public request fields and a fresh 128-bit response value.
+   Both sides share a 15-second deadline. Run once more after restart.
+   Keep the origin absent during timed shutdown measurements.
+5. Retain only stage results, counts, source and artifact digests. Exit 77
+   means the prerequisites failed. Record a failed check before retrying.
+   After evidence review discard the private media and guest material.
+
+A successful exchange alone cannot establish which inspection phases ran.
+Correlate it with independent inspector and redacted record evidence for
+[#22](https://github.com/gonz0w/aegvium/issues/22) and
+[#28](https://github.com/gonz0w/aegvium/issues/28). The
+[#23](https://github.com/gonz0w/aegvium/issues/23) service timing and
+recovery gates remain separate. A test of the probe against a standalone
+TLS fixture provides no installed WAF evidence.
+
+### Isolate missing inspector diagnostics
+
+For a separately authorized native check, build the component tests from
+the same reviewed source as the offline package. Run them once as an
+unprivileged fixture user in the isolated OpenBSD 8.0 amd64 builder. Keep
+the test binary outside both package and installer. Use the pinned offline
+module inputs and a fresh private working directory.
+
+```sh
+CGO_ENABLED=0 go test -count=1 -timeout=60s \
+  -tags aegvium_transport_source,aegvium_engine_source,no_fs_access,aegvium_offline33,aegvium_smoke_test \
+  -run '^TestOffline(DiagnosticFD|InspectionPhases)$' ./internal/bodyowner
+```
+
+The descriptor test checks one delivery through inherited fd 2 and refusal
+of blocking datagrams and nonblocking streams. The phase test observes the
+pinned engine's header and body phase results before one in-memory exchange.
+Keep these component results separate from the installed probe.
+
+On a newly commissioned offline instance, check the applicable syslog
+destinations before and after each probe while its original owners remain
+running. Record only counts and bounded numeric classifications. For one
+clean exchange with fresh owners, expect one new `inspector-reported` event
+with `qualified=0`, sequence and total 1, result 5 and flags 7. Require zero
+loss, gaps, overwrites, invalid frames and pre-job uncertainty. Restart
+creates new owners and resets the counters. A missing or ambiguous event
+leaves delivery unverified. Never generate an extra request to flush it.
+
+The regular [diagnostic format](../../docs/milestones/M2/LOCAL-STATUS.md) reports a
+terminal outcome. It contains no individual phase attestations. Neither a
+clean event nor the component test proves which phases ran for an installed
+request. The offline instrumented build adds the following separate observation.
+
+#### Phase order in the instrumented offline package
+
+For [#22](https://github.com/gonz0w/aegvium/issues/22), require the actual
+Coraza header and body phase returns before dispatch on the same installed
+job. The worker records each existing LastPhase return once, comparing the
+full integer before narrowing. Inside the existing exchange call it records
+dispatch immediately before invoking ExchangeDataSource. The job owns three
+bytes. Missing, repeated, extra or reordered observations cannot form a valid
+triple. No observation influences admission, inspection or forwarding.
+
+The worker copies the trace under the owner lock at terminal insertion.
+The consumer snapshots it with the audit batch. Only sequence and total 1,
+one event, result 5, flags 7 and zero loss or uncertainty can carry the
+[offline envelope](../../docs/milestones/M2/LOCAL-STATUS.md). Subsequent jobs
+are ineligible. There is no new worker, send, retry, timeout or request data.
+The ordinary build has empty trace types. Its frame and shutdown rules stand.
+
+Verify the installed image digests and original process identities across
+each observation interval. Require new owners after restart. Each exchange
+needs a new authenticated challenge response and matching copies of the
+ordered observations below. Dispatch alone cannot establish delivery.
+The observer checks inspector reports and cannot authenticate a dishonest
+emitter. Evidence covers only this exact instrumented build. Roll back by
+discarding the disposable instance after review and reverting instrumentation.
+Retain failures and keep regular qualification separate.
+
+#### Destination-aware readback for the offline fixture
+
+The [read-only observer](../../tools/native/offline33-diagnostic.pl) is a
+candidate for a separately authorized run. Keep it outside the package.
+Its routing pin is the SHA-256 of `etc/syslog.conf` from the signed OpenBSD
+8.0 amd64 base set's `var/sysmerge/etc.tgz`. Verify that pin against the
+reviewed media. Priority 29 (daemon.notice) matches both `daemon.info` and
+the notice selector for messages. The second messages rule covers other
+facilities. An unknown configuration stops this check.
+
+Use a fresh guest after probe media detachment. Before manual startup,
+verify both owners are clean, both histories empty, the service disabled
+and all four processes absent. Run the observer with base Perl now.
+The prestart checkpoint binds both complete boot logs by identity, length
+and digest. Reject prior Aegvium diagnostics, partial lines and NUL bytes.
+A boot repeat marker may exist only in this verified stopped prefix.
+Every subsequent interval, including startup, rejects all repeat markers.
+Supply no arguments at this first checkpoint. At each subsequent checkpoint
+pass the three values on the previous second output line as separate
+arguments, unchanged and in order. Keep checkpoints private. Stop on any
+failure, missing checkpoint or out-of-order stage. Never reset the baseline
+or issue another request to obtain a result.
+
+| Stage | Observation | Required new entries per file |
+| --- | --- | --- |
+| prestart | Verified stopped, before first start | 0 since log creation |
+| begin | Both original owners verified, before first exchange | 0 since prestart |
+| first | After first exchange, same owners still running | 1 |
+| restart | New owners verified, before second exchange | 0 |
+| second | After second exchange, same new owners still running | 1 |
+| stopped | After final retirement and log settling, before guest halt | 0 |
+
+Allow the fixed ten-second observation interval after each probe and
+after retirement. Keep the independent owner identity, status and history
+checks. The observer does not prove who emitted an event. Require the
+final `END` and all six successful summaries. Each exchange needs one
+clean line with `offline_steps=1,2,9` in each distinct file, identical
+including the syslog prefix.
+Never collapse duplicate lines within a file or across generations.
+Rotation, prefix changes, repeat markers after prestart, unexpected counters, unequal
+copies and extra records fail closed. Absence outside the observation
+window and exactly-once sender behavior cannot be inferred.
+
+At `c2f85e2` the first post-start check found an ambiguous log before
+any probe. Readback found one repeat marker in messages. The run lacked
+a stopped log checkpoint and cannot establish when that marker appeared.
+Keep this failed result. If stopping early after one start, verify both
+complete two-record histories separately. Cleanup cannot qualify a probe.
+
+The earlier aggregate checker returned 1 twice at `bdeeb93`. Its retained
+readback showed one identical copy per destination in each interval.
+These observations motivate the candidate and remain failed checks.
+Portable fixtures do not regrade that run or prove installed phase order.
+
 ## Compare staged payloads
 
 The [OpenBSD 8.0 build comparison](BUILD-VERIFICATION.md) matched all 46

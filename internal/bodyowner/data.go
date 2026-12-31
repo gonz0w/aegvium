@@ -87,7 +87,10 @@ func (j *jobState) exchangeData() {
 	}
 	var attempted, written bool
 	var err error
-	panicked := invoke(func() { attempted, written, err = j.data.ExchangeDataSource(j.ctx) })
+	panicked := invoke(func() {
+		j.trace.dispatch()
+		attempted, written, err = j.data.ExchangeDataSource(j.ctx)
+	})
 	if !panicked && err != nil {
 		var unsafe bool
 		panicked = invoke(func() { _, unsafe = j.data.CleanupDataSource() }) || unsafe

@@ -16,8 +16,12 @@ class InspectorDiagnosticsTests(unittest.TestCase):
         cls.work = Path(tempfile.mkdtemp(prefix='diagnostics-', dir=ROOT / '.tools'))
         cls.binary = cls.work / 'intercepted-diagnostics'
         cls.env = dict(os.environ, TMPDIR=str(cls.work))
+        cls.compile_reader([])
+
+    @classmethod
+    def compile_reader(cls, flags):
         result = subprocess.run([
-            '/usr/bin/cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-pedantic',
+            '/usr/bin/cc', *flags, '-std=c11', '-Wall', '-Wextra', '-Werror', '-pedantic',
             '-DAEG_NATIVE_TEST', '-DAEG_STORAGE_FIXTURE', '-DAEG_INSPECTOR_SOURCE',
             '-DAEG_DIAGNOSTIC_FIXTURE', '-include', str(ROOT / 'tools/tests/fixtures/inspector-native-ops.h'),
             '-I', str(ROOT / 'internal/inspectorowner'),
@@ -77,6 +81,28 @@ class InspectorDiagnosticsTests(unittest.TestCase):
                     self.assertEqual(r['known'], 1)
                 else:
                     self.assertEqual((r['close'], r['again'], r['known']), (0, 2, 0))
+
+
+    def test_offline_frame_acceptance(self):
+        r = self.run_mode('trace')
+        self.assertEqual((r['invalid'], r['logs']), (4, 0))
+
+
+class OfflineDiagnosticsTests(InspectorDiagnosticsTests):
+    @classmethod
+    def setUpClass(cls):
+        cls.work = Path(tempfile.mkdtemp(prefix='offline-diag-', dir=ROOT / '.tools'))
+        cls.binary = cls.work / 'offline-reader'
+        cls.env = dict(os.environ, TMPDIR=str(cls.work))
+        cls.compile_reader(['-DAEG_OFFLINE_33'])
+
+    def test_offline_frame_acceptance(self):
+        r = self.run_mode('trace')
+        self.assertEqual((r['seq'], r['invalid'], r['logs']), (1, 3, 1))
+        for case in ('order', 'extra', 'short', 'stale', 'loss', 'dispatch'):
+            with self.subTest(case=case):
+                r = self.run_mode('trace-' + case)
+                self.assertEqual((r['invalid'], r['logs']), (4, 0))
 
 
 if __name__ == '__main__':

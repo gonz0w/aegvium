@@ -45,10 +45,21 @@ void aeg_native_diagnostics_source(void) {
         n=aeg_os_audit_receive(construction.fd[construction.audit_parent],p,sizeof(p));
         if(n<0 && (errno==EAGAIN || errno==EWOULDBLOCK || errno==EINTR)) return;
         if(n<0) { diag_increment(&diagnostics.view.invalid); return; }
+        const char *suffix="";
+        int reserved=43;
+#ifdef AEG_OFFLINE_33
+        if(n==64 && memcmp(p,"AGOBS1\n\n",8)==0 &&
+            diag_number(p+8)==1 && diag_number(p+16)==0 && diag_number(p+24)==0 &&
+            diag_number(p+32)==1 && p[40]==5 && p[41]==7 && p[42]==0 &&
+            p[43]==1 && p[44]==2 && p[45]==9) {
+            reserved=46;
+            suffix=" offline_steps=1,2,9";
+        } else
+#endif
         if(n!=64 || memcmp(p,"AGDIAG1\n",8)!=0 || p[40]>5 || p[41]>63 || p[42]>1) {
             diag_increment(&diagnostics.view.invalid); continue;
         }
-        for(j=43;j<64 && p[j]==0;j++);
+        for(j=reserved;j<64 && p[j]==0;j++);
         sequence=diag_number(p+8);
         if(j!=64 || sequence==0 || sequence<=diagnostics.view.sequence) {
             diag_increment(&diagnostics.view.invalid); continue;
@@ -61,10 +72,10 @@ void aeg_native_diagnostics_source(void) {
             diagnostics.view.sink_unavailable) { diag_increment(&diagnostics.view.sink_lost); continue; }
         owner=aeg_owner_get_view();
         written=snprintf(line,sizeof(line),
-            "<29>aegvium: qualified=0 source=inspector-reported seq=%llu lost=%llu overwritten=%llu total=%llu result=%u flags=%u prejob=%u gap=%llu invalid=%llu sink_lost=%llu supervisor_phase=%u supervisor_target=%u",
+            "<29>aegvium: qualified=0 source=inspector-reported seq=%llu lost=%llu overwritten=%llu total=%llu result=%u flags=%u prejob=%u gap=%llu invalid=%llu sink_lost=%llu supervisor_phase=%u supervisor_target=%u%s",
             sequence,diag_number(p+16),diag_number(p+24),diag_number(p+32),
             (unsigned)p[40],(unsigned)p[41],(unsigned)p[42],diagnostics.view.missing,
-            diagnostics.view.invalid,diagnostics.view.sink_lost,(unsigned)owner.phase,(unsigned)owner.target);
+            diagnostics.view.invalid,diagnostics.view.sink_lost,(unsigned)owner.phase,(unsigned)owner.target,suffix);
         if(written<0 || (size_t)written>=sizeof(line) ||
             aeg_os_log_send(construction.fd[diagnostics.log_slot],(const unsigned char *)line,(size_t)written)!=written)
             diag_increment(&diagnostics.view.sink_lost);

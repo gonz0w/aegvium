@@ -6,6 +6,8 @@ package bodyowner
 import (
 	"os"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // Fixed inherited fd2 only. No socket creation, path, destination, duplication,
@@ -21,11 +23,12 @@ func acquireDiagnosticsSource() (d sourceDiagnostics) {
 	if d.file == nil {
 		return d
 	}
-	flags, _, flagErr := syscall.Syscall(syscall.SYS_FCNTL, 2, syscall.F_GETFL, 0)
+	// Go on OpenBSD returns ENOSYS for indirect SYS_FCNTL. Use the libc wrapper.
+	flags, flagErr := unix.FcntlInt(2, unix.F_GETFL, 0)
 	typ, typeErr := syscall.GetsockoptInt(2, syscall.SOL_SOCKET, syscall.SO_TYPE)
 	peer, peerErr := syscall.Getpeername(2)
-	_, unix := peer.(*syscall.SockaddrUnix)
-	d.usable = flagErr == 0 && flags&syscall.O_NONBLOCK != 0 && typeErr == nil && typ == syscall.SOCK_DGRAM && peerErr == nil && unix
+	_, local := peer.(*syscall.SockaddrUnix)
+	d.usable = flagErr == nil && flags&unix.O_NONBLOCK != 0 && typeErr == nil && typ == syscall.SOCK_DGRAM && peerErr == nil && local
 	return d // Shape is not authenticated launch or diagnostic durability proof.
 }
 

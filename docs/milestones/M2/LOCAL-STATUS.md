@@ -79,12 +79,28 @@ retried. No request worker emits I/O after its refund, and no new worker/queue i
 created. Once stop is observed, no send is started; one already committed send may
 race Stop. There is no stop flush or final-delivery guarantee.
 
-Each message is exactly 64 bytes: `AGDIAG1\n`, four big-endian u64 fields
+The inspector checks fd 2 with the pinned OpenBSD libc-backed
+`unix.FcntlInt` wrapper. Go 1.27.5 returns `ENOSYS` for indirect
+`syscall.Syscall(SYS_FCNTL, ...)` on OpenBSD. A failed flag check makes the
+descriptor unusable, so claimed events are counted as lost before any send.
+The connected Unix datagram and nonblocking requirements remain unchanged.
+See the [offline component and delivery checks](../../../packaging/openbsd/README.md#isolate-missing-inspector-diagnostics).
+
+Each regular message is exactly 64 bytes: `AGDIAG1\n`, four big-endian u64 fields
 (attempt sequence, prior delivery loss, overwritten events, total events), result
 and flags bytes, one pre-job-uncertainty byte, then 21 zero bytes. Sequence starts
 at one and advances on failed attempts; exhaustion disables further sends rather
 than wrapping. Result/flags contain only existing fixed classifications, never
 traffic, identifiers, addresses, route/rule strings, errors or credentials.
+
+The disposable OpenBSD amd64 offline33 build alone can emit a 64-byte
+`AGOBS1\n\n` envelope. It keeps offsets 8–42 and uses bytes 43–45 for
+header phase 1, body phase 2 and exchange dispatch 9. The remaining 18
+bytes are zero. The regular reader rejects this envelope. The offline
+supervisor validates the observations and clean counters before including
+`offline_steps=1,2,9` in the same report. An ordinary diagnostic cannot
+satisfy the [offline observer](../../../packaging/openbsd/README.md#destination-aware-readback-for-the-offline-fixture).
+The evidence applies only to the instrumented binary.
 
 S consumes at most four messages per ordinary loop using a 65-byte sentinel;
 short, oversized, malformed, zero/duplicate/reordered sequence messages refuse.
