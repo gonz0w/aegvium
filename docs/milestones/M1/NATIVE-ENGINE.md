@@ -207,3 +207,33 @@ CF-04 (compatibility/rollback): related fixes, host regressions and actual ordin
 [CF receipts](../../../research/native/cleanup-finalization-observations.json) bind signed controller/supervisor `b6615c62c4dcae3bf76ae9a44e935e27c6455424`, tree `5134aa48db12a10525542bc3ae18509cbe02b030` and run `831ef36a-471b-4946-bdac-a8cd6998db8a`. All 146 local checks pass, including eleven new test methods; both original controller/supervisor host regressions retain their source/test/log identities. One intermediate macOS temporary-root fixture correction retains only its failure-status summary, explicitly separate from native evidence.
 
 The unchanged 23-parent/31-subtest/54-PASS ordinary selection executes on OpenBSD as UID 32767 using verified host-cross-built binaries. Both mode-0600 atomic supervisor receipts pass strict correlation; successful supervisor completion, independent process/group absence and a second post-run absence check pass without escalation. Base/source/head/worktree checks all pass, including every tracked source file. All five journal phases, final report/hash publication, 34 authenticated patches/zero pending/reboot/bootstrap rejection and the original 900-second/two-CPU/2-GiB/restricted-network bounds pass. Native source compilation/race and real guest fault injection are not claimed. Both research modules/dependencies and fifty historical native receipts stay unchanged; paused full-profile qualification, original lineage and the old reload failure remain open.
+
+## Stock engine and readiness checker build (#14)
+
+SEN-01. Select only `--official-baseline --source-build` using
+`make research-native-official-engine-build` with the reviewed image limits.
+Reject all mixed studies and injection before preflight. Follow the
+[ordinary source-build test design](TDD.md#native-source-build-slice)
+on the accepted isolated 7.9 amd64 baseline. Authenticate 34 patches and
+require the exact 31 applicable IDs after reboot. Preserve the inherited
+profile's /var build directory, 34 IDs and original time limits.
+
+SEN-02. Use the stock lifecycle profile's 2,400-second guest ceiling,
+two CPUs, 2 GiB RAM and restricted networking. Require its 1,536 MiB
+on separate /home and 128 MiB serving /var before either transfer.
+Verify the pinned Go 1.27.5 archive, executable and vendored engine source.
+Reserve the full 1,200-second build plus 240 seconds for installation,
+the 180-second repeat and verification before compilation. Use a fresh
+/home directory and compile offline as UID 32767. Install both native
+outputs as root:wheel mode 0555. Verify both hashes before and after
+the repeat. Require the same UID and engine identity for all 163 ordinary
+cases with no skips. Record host cross-builds separately. The standalone
+checker is built and installed here. Connected behavior remains separate.
+
+SEN-03. Exercise mode exclusion, capacity, changed inputs, time refusal,
+transfer/build failures, compiler and output identity, and no fallback on
+the host. After signed verification, one fresh stock attempt with 65 GB
+combined allocation and 10 GB additional peak, no retry. Require source,
+base, access, journal, report and independent teardown gates. Keep failed
+and partial evidence. Rollback removes this selector and preserves historical
+receipts. No runtime selection, service activation or deployment.
