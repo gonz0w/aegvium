@@ -814,14 +814,15 @@ def run():
     stock_case = args.stock_failure[0] if args.stock_failure else None
     component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
     stock_connector = args.official_baseline and args.connector_source_build and args.connector_comparison
+    stock_caddy = stock_connector and args.configured_caddy and args.lab_proxy
     stock_engine = args.official_baseline and args.source_build
     stock_companion = stock_engine and args.lab_proxy
     if stock_engine:
         if sum(bool(value) for value in vars(args).values()) != (3 if stock_companion else 2):
             parser.error('stock engine build excludes all other studies')
     elif stock_connector:
-        if sum(bool(value) for value in vars(args).values()) != 3:
-            parser.error('stock connector build excludes all other studies')
+        if sum(bool(value) for value in vars(args).values()) != (5 if stock_caddy else 3):
+            parser.error('select the stock connector alone or with both lab-proxy and configured-caddy')
     elif args.official_baseline and not component_mode:
         parser.error('official baseline requires one supported stock profile')
     if component_mode and sum(bool(value) for key, value in vars(args).items() if key != 'official_baseline') != 1:
@@ -895,6 +896,11 @@ def run():
     if stock_connector:
         report['scope'] = 'stock-native-connector'
         report['profile']['connector_build_deadline_seconds'] = 3000
+    if stock_caddy:
+        report['scope'] = 'stock-configured-caddy'
+        report['stock_caddy'] = {
+            'host_cross_connector_sha256': digest(ROOT / '.tools/research/connector-openbsd-amd64.test'),
+            'host_cross_program_sha256': digest(ROOT / '.tools/research/labproxy-openbsd-amd64')}
     if stock_case:
         report['scope'] = 'stock-failure-only'
         report['stock_failure_requested'] = stock_case
@@ -1024,6 +1030,11 @@ def run():
                 report['lab_proxy'] = result
                 if not result['admitted']:
                     raise RuntimeError('lab proxy composition failed; partial receipts retained')
+                if stock_caddy:
+                    controls = {'engine': binary_hash, 'checker': checker_hash,
+                                'program': report['stock_caddy']['host_cross_program_sha256'], 'uid': '32767'}
+                    if result['native_program'] or any(result['receipts'][k] != v for k, v in controls.items()):
+                        raise ValueError('stock Caddy companion control mismatch')
                 if stock_companion:
                     identities = {'engine': 'binary', 'checker': 'checker', 'program': 'program', 'uid': 'uid'}
                     if not result['native_program'] or any(
@@ -1090,7 +1101,14 @@ def run():
                         raise ValueError('native connector build/execution identity mismatch')
         if args.configured_caddy:
             with progress.stage('configured_caddy'):
-                report['configured_caddy'] = CONFIGURED.guest_run(guest, work, report['connector_comparison']['receipts']['binary'], report['connector_comparison']['native_binary'])
+                comparison = report['connector_comparison']
+                configured = CONFIGURED.guest_run(guest, work, comparison['receipts']['binary'],
+                                                  comparison['native_binary'])
+                report['configured_caddy'] = configured
+                if stock_caddy and (not configured['admitted'] or not configured['native_binary']
+                                    or any(configured['receipts'][key] != comparison['receipts'][key]
+                                           for key in ('uid', 'binary'))):
+                    raise ValueError('stock configured Caddy execution mismatch')
         with progress.stage('subset_gate'):
             if stock_case == 'test':
                 stock_abort(report, 'test')

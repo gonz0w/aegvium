@@ -179,7 +179,20 @@ class RunnerProgressTests(unittest.TestCase):
             lifecycle_execution = stack.enter_context(patch.object(ENGINE.LIFECYCLE, 'execute_guest',
                 return_value={**built, 'admitted': True}))
             comparison = calls[ENGINE.CONNECTOR.__name__]
-            if '--official-baseline' in flags and '--lab-proxy' in flags:
+            stock_caddy = '--official-baseline' in flags and '--configured-caddy' in flags
+            if stock_caddy:
+                built.pop('build_receipts')
+                lab = calls[ENGINE.LAB_PROXY.__name__]
+                lab.return_value.update(native_program=False, receipts={
+                    'program': digest, 'checker': digest, 'engine': digest, 'uid': '32767'})
+                configured = calls[ENGINE.CONFIGURED.__name__]
+                if connector_fault == 'control':
+                    lab.return_value['receipts']['program'] = 'e'*64
+                elif connector_fault in ('binary', 'uid'):
+                    configured.return_value['receipts'] = {**built['receipts'], connector_fault: 'e'*64}
+                elif connector_fault in ('native_binary', 'admitted'):
+                    configured.return_value[connector_fault] = False
+            elif '--official-baseline' in flags and '--lab-proxy' in flags:
                 lab = calls[ENGINE.LAB_PROXY.__name__]
                 lab.return_value.update(native_program=True, receipts={
                     'uid': '32767', 'program': digest, 'checker': digest, 'engine': digest})
@@ -298,18 +311,29 @@ class RunnerProgressTests(unittest.TestCase):
             if '--official-baseline' in flags and '--connector-source-build' in flags:
                 self.assertTrue(refresh.call_args.kwargs['official'])
                 self.assertTrue(engine_calls['engine_guest'].call_args.kwargs['official'])
-                self.assertTrue(connector_builder.call_args.kwargs['official'])
+                if connector_fault == 'control':
+                    connector_builder.assert_not_called()
+                else:
+                    self.assertTrue(connector_builder.call_args.kwargs['official'])
                 self.assertFalse(report['native_build'])
-                self.assertEqual(report['scope'], 'stock-native-connector')
+                self.assertEqual(report['scope'], 'stock-configured-caddy' if stock_caddy else 'stock-native-connector')
                 self.assertEqual(report['profile']['deadline_seconds'], 3600)
                 self.assertEqual(report['profile']['connector_build_deadline_seconds'], 3000)
-                if connector_fault == 'build':
+                if connector_fault in ('build', 'control'):
                     comparison.assert_not_called()
                 else:
                     self.assertTrue(comparison.call_args.kwargs['require_native'])
                     self.assertEqual(comparison.call_args.kwargs['native_binary'], digest)
+                selected = {ENGINE.CONNECTOR.__name__}
+                if stock_caddy:
+                    selected.update((ENGINE.LAB_PROXY.__name__, ENGINE.CONFIGURED.__name__))
+                    self.assertIsNone(lab.call_args.kwargs['native_program'])
+                    if connector_fault in ('build', 'identity', 'control'):
+                        configured.assert_not_called()
+                    else:
+                        configured.assert_called_once_with(guest_type.return_value, work, digest, True)
                 for name, call in calls.items():
-                    if name != ENGINE.CONNECTOR.__name__:
+                    if name not in selected:
                         call.assert_not_called()
             if '--stock-failure' in flags:
                 for operation in (*engine_calls.values(), lifecycle_builder, lifecycle_execution):
@@ -391,6 +415,22 @@ class RunnerProgressTests(unittest.TestCase):
         self.assertFalse(report['passed'])
         self.assertEqual(report['progress']['stopped_stage'], 'native')
         self.assertTrue(journal['finished'] and journal['teardown_verified'])
+
+    def test_stock_configured_caddy_requires_controls_and_same_native_output(self):
+        for fault in (None, 'control', 'build', 'identity', 'binary', 'uid', 'native_binary', 'admitted'):
+            with self.subTest(fault=fault):
+                status, report, journal = self.exercise(
+                    ['--official-baseline', '--lab-proxy', '--connector-comparison',
+                     '--connector-source-build', '--configured-caddy'], connector_fault=fault)
+                self.assertEqual(status, int(bool(fault)))
+                self.assertEqual(report['passed'], fault is None)
+                self.assertEqual([stage['name'] for stage in journal['stages']], [
+                    'guest_boot', 'fresh_access', 'patch_refresh', 'native', 'lab_proxy',
+                    'connector_native_build', 'connector_comparison', 'configured_caddy', 'subset_gate'])
+                phase = {None: None, 'control': 'lab_proxy', 'build': 'connector_native_build',
+                         'identity': 'connector_comparison'}.get(fault, 'configured_caddy')
+                self.assertEqual(report['progress']['stopped_stage'], phase)
+                self.assertTrue(journal['finished'] and journal['teardown_verified'])
 
     def test_stock_connector_refuses_build_failure_and_execution_drift(self):
         for fault, phase in ((None, None), ('build', 'connector_native_build'),

@@ -99,7 +99,10 @@ class BaselineTests(unittest.TestCase):
         selected = ['native-engine.py', '--official-baseline', '--connector-comparison']
         for extra in ([], ['--lab-proxy'], ['--configured-caddy'], ['--source-build'],
                       ['--inject-failure', 'test'], ['--lifecycle-components'],
-                      ['--stock-failure', 'ssh'], ['--relayd-config']):
+                      ['--stock-failure', 'ssh'], ['--relayd-config'],
+                      ['--lab-proxy', '--configured-caddy', '--inject-failure', 'test'],
+                      ['--lab-proxy', '--configured-caddy', '--relayd-config'],
+                      ['--lab-proxy', '--relayd-config'], ['--configured-caddy', '--relayd-config']):
             flags = selected + (['--connector-source-build', *extra] if extra else [])
             with self.subTest(extra=extra), patch.object(sys, 'argv', flags), \
                     patch.object(ENGINE, 'git') as git, redirect_stderr(io.StringIO()):

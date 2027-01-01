@@ -18,3 +18,28 @@ Rollback restores the previous module files/reviewed inventory, removes the opti
 [Receipts](../../../research/native/configured-caddy-observations.json) bind runtime `fd1882d07e24dff7939863a2a789f076f5849cd8`, run `f6f6c370-62eb-4fe5-93e1-3c660bab56a3` and native output `b38129a95aed0b31de65c02e4f1740d696a028ee5e950db891b126c81d3f11b8`. All thirty cases/five configuration observations pass, along with unchanged 163 ordinary/42 companion/3 load/7 startup and 40 API wire/22 pool controls. Native connector build/install/execution identities and UID 32767 match. Build stage including SDK setup/install: 2320.194 seconds under fixed 3000/3600-second bounds. All 80 local checks and host tests/vet/race/cross/advisories pass; patch/reboot/bootstrap/source/base and teardown pass without escalation.
 
 Strict Caddy SNI/Host rejects an identical cross-authority request that its permissive baseline and actual relayd companion admit. Host-port acceptance and text-media status also differ. Response denials have one inspected application effect. These are retained comparison findings, not adopted policy. Two host setup failures are retained: missing filesystem registration, and an ALPN assertion corrected using the pinned Go transport's HTTP/1-only behavior. No hostile zero-effect outcome changed. Engine/checker/companion controls are cross-built native execution, separate from the native-built connector. Full protocol/authority/sender/resource/CRS/lineage and residual-advisory adoption gates remain open.
+
+## Stock OpenBSD 7.9 comparison for #15
+
+Run `make research-native-official-configured-caddy` once on the signed,
+verified candidate using the accepted stock snapshot and offline patch set.
+Use the existing two CPUs, 2 GiB RAM, guest loopback, restricted management
+channel and no egress. Check storage before staging and launch (65 GB
+combined, 10 GB additional peak) and guest capacity before the offline build.
+The 3,600-second guest deadline includes the 3,000-second build ceiling.
+No retry, fallback or change to CS-01–04.
+
+- SC-01. Admit only the full stock combination or the existing independent
+  profiles. Reject missing controls, extra studies and injection before boot.
+- SC-02. Run the host cross-built engine, checker and companion on stock.
+  Match their digests and require 163 engine cases, 42 paths, three load
+  phases and seven startup rejections before building the connector.
+- SC-03. Record the host connector cross-build separately. Require the
+  installed guest-built output and UID 32767 for both the 40 wire and 22
+  reload controls and the 30 configured cases with five transitions. Recheck
+  the executable after the configured test. Require existing cleanup,
+  source, image and independent teardown evidence even on failure.
+- Exercise selection, order, control drift, failed build, incorrect UID or
+  digest, partial admission and fallback rejection with synthetic host tests.
+  Revert the stock selector and target to roll back. Preserve earlier evidence
+  and all runtime adoption gates.
