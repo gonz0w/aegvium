@@ -103,7 +103,7 @@ class ProgressTests(unittest.TestCase):
 
 class RunnerProgressTests(unittest.TestCase):
     def exercise(self, flags, failure=None, checkpoint_failure=False, lifecycle_build_failure=False,
-                 teardown_problem=None, integrity_problem=None, publication_problem=False, stock_fault=None, connector_fault=None):
+                 teardown_problem=None, integrity_problem=None, publication_problem=False, stock_fault=None, connector_fault=None, companion_fault=None):
         """Run the actual orchestrator; every guest/process operation is replaced."""
         with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
             root = Path(folder).resolve()
@@ -179,6 +179,17 @@ class RunnerProgressTests(unittest.TestCase):
             lifecycle_execution = stack.enter_context(patch.object(ENGINE.LIFECYCLE, 'execute_guest',
                 return_value={**built, 'admitted': True}))
             comparison = calls[ENGINE.CONNECTOR.__name__]
+            if '--official-baseline' in flags and '--lab-proxy' in flags:
+                lab = calls[ENGINE.LAB_PROXY.__name__]
+                lab.return_value.update(native_program=True, receipts={
+                    'uid': '32767', 'program': digest, 'checker': digest, 'engine': digest})
+                built['build_receipts'].update(binary=digest, uid='32767')
+                if companion_fault == 'missing':
+                    del built['build_receipts']['program']
+                elif companion_fault == 'mismatch':
+                    lab.return_value['receipts']['program'] = 'e'*64
+                elif companion_fault == 'partial':
+                    lab.return_value.update(admitted=False, transport_diagnostics={'complete': False})
             if connector_fault == 'build':
                 connector_builder.side_effect = RuntimeError('private marker')
             elif connector_fault == 'identity':
@@ -264,9 +275,19 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertIsNotNone(engine_calls['source_build_guest'].call_args.kwargs['stock'])
                 engine_calls['engine_guest'].assert_not_called()
                 connector_builder.assert_not_called()
-                self.assertEqual(report['scope'], 'stock-native-engine')
+                companion = '--lab-proxy' in flags
+                self.assertEqual(report['scope'], 'stock-native-companion' if companion else 'stock-native-engine')
+                self.assertEqual(engine_calls['source_build_guest'].call_args.kwargs['program'], companion)
+                if companion:
+                    if companion_fault == 'missing':
+                        lab.assert_not_called()
+                    else:
+                        self.assertEqual(lab.call_args.kwargs['native_program'], digest)
+                    for name, call in calls.items():
+                        if name != ENGINE.LAB_PROXY.__name__:
+                            call.assert_not_called()
                 self.assertEqual(report['profile']['deadline_seconds'], 2400)
-                self.assertEqual(report['profile']['post_build_reserve_seconds'], 240)
+                self.assertEqual(report['profile']['post_build_reserve_seconds'], 420 if companion else 240)
                 self.assertEqual(report['profile']['native_build_deadline_seconds'], 1200)
                 if stock_fault:
                     self.assertFalse(report['native_build'])
@@ -350,6 +371,18 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertEqual(status, 0)
                 self.assertTrue(report['passed'])
                 self.assertTrue(all(s['state'] == 'completed' for s in journal['stages']))
+
+    def test_stock_companion_requires_native_identity_and_complete_result(self):
+        for fault in (None, 'missing', 'mismatch', 'partial'):
+            with self.subTest(fault=fault):
+                status, report, journal = self.exercise(
+                    ['--official-baseline', '--source-build', '--lab-proxy'], companion_fault=fault)
+                self.assertEqual(status, int(bool(fault)))
+                self.assertEqual(report['passed'], fault is None)
+                self.assertTrue(journal['finished'] and journal['teardown_verified'])
+                self.assertEqual(report['progress']['stopped_stage'], 'lab_proxy' if fault else None)
+                if fault == 'partial':
+                    self.assertFalse(report['lab_proxy']['transport_diagnostics']['complete'])
 
     def test_stock_engine_failure_has_no_fallback(self):
         status, report, journal = self.exercise(
