@@ -61,7 +61,10 @@ research-native-lifecycle: storage-image-preflight
 research-native-lifecycle-build: storage-image-preflight
 	python3 tools/native-engine.py --lifecycle-source-build
 
-.PHONY: research-native-build
+.PHONY: research-native-build research-native-official-engine-build
+research-native-official-engine-build: storage-image-preflight
+	python3 tools/native-engine.py --official-baseline --source-build
+
 research-native-build: storage-image-preflight
 	python3 tools/native-engine.py --source-build
 

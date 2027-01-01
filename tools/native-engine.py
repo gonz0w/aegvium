@@ -456,43 +456,82 @@ def parse_build(text, source_hash, program=False):
     return values
 
 
-def source_build_guest(guest, work, inputs, program=False, build_seconds=1200):
+ENGINE_POST_BUILD_SECONDS = 240
+
+
+def source_build_guest(guest, work, inputs, program=False, build_seconds=1200, *, stock=None):
     if type(build_seconds) is not int or build_seconds not in (1200, 2400):
         raise ValueError("unreviewed native build budget")
-    guest.require('set -eu; mkdir /var/aegvium-build; chmod 755 /var/aegvium-build')
+    build_dir = '/var/aegvium-build'
+    if stock is not None:
+        if program or build_seconds != 1200:
+            raise ValueError('unsupported stock engine build')
+        available = LIFECYCLE.stock_capacity(guest)
+        stock.update(available_kib=available, minimum_kib=LIFECYCLE.STOCK_MIN_KIB)
+        if any(available[k] < v for k, v in LIFECYCLE.STOCK_MIN_KIB.items()):
+            raise ValueError('insufficient stock engine build capacity')
+        for name in ('compiler', 'source'):
+            if digest(inputs[name]) != inputs[name + '_sha256']:
+                raise ValueError('stock engine build input changed')
+        build_dir = '/home/aegvium-build'
+    guest.require(f'set -eu; mkdir {build_dir}; chmod 755 {build_dir}')
     for name, asset in (('go.tar.gz', inputs['compiler']), ('source.tar.gz', inputs['source'])):
         with asset.open('rb') as stream:
-            response = guest.call('set -eu; cat > /var/aegvium-build/' + name,
+            response = guest.call(f'set -eu; cat > {build_dir}/' + name,
                                   stream=stream, seconds=180)
         if response.returncode:
             raise RuntimeError('native build input transfer failed')
     script = (ROOT / 'tools/native/source-build.sh').read_bytes()
+    script = script.replace(b'BUILD_DIRECTORY', build_dir.encode())
+    script = script.replace(b'EXECUTABLE_SHA256', inputs['compiler_executable_sha256'].encode())
     script = script.replace(b'COMPILER_SHA256', inputs['compiler_sha256'].encode())
     script = script.replace(b'SOURCE_SHA256', inputs['source_sha256'].encode())
     script = script.replace(b'BUILD_LAB_PROGRAM', b'1' if program else b'0')
     log = work / 'build.log'
+    if stock is not None:
+        required = build_seconds + ENGINE_POST_BUILD_SECONDS
+        stock.update(required_remaining_seconds=required, budget_reserved=guest.remaining(required) >= required)
+        if not stock['budget_reserved']:
+            raise TimeoutError('stock engine build reserve unavailable')
+    started = time.monotonic()
     with log.open('wb') as output:
         response = guest.call('sh -s', data=script, seconds=build_seconds, output=output)
+    if stock is not None:
+        stock.update(build_seconds=round(time.monotonic() - started, 3), build_log_sha256=digest(log))
     if response.returncode:
         raise RuntimeError(f'native source build failed ({response.returncode}); see build.log')
     values = parse_build(log.read_text(), inputs['source_sha256'], program)
+    if stock is not None:
+        if values['compiler'] != inputs['compiler_executable_sha256'] or values['uid'] != '32767':
+            raise ValueError('stock engine compiler or builder mismatch')
+        stock['build_receipts'] = values
+    engine = '/var/aegvium-lab/engine.test'
+    checker = '/var/aegvium-lab-readycheck'
+    verify = (f'test "$(sha256 -q {engine})" = "{values["binary"]}"; '
+              f'test "$(sha256 -q {checker})" = "{values["checker"]}"')
     guest.require('set -eu; mkdir /var/aegvium-lab; chmod 755 /var/aegvium-lab; '
-                  'cp /var/aegvium-build/output/engine.test /var/aegvium-lab/engine.test; '
-                  'chmod 555 /var/aegvium-lab/engine.test; '
-                  'cp /var/aegvium-build/output/readycheck /var/aegvium-lab-readycheck; '
-                  'chmod 555 /var/aegvium-lab-readycheck; '
-                  'test "$(sha256 -q /var/aegvium-lab/engine.test)" = "' + values['binary'] + '"; '
-                  'test "$(sha256 -q /var/aegvium-lab-readycheck)" = "' + values['checker'] + '"')
+                  f'cp {build_dir}/output/engine.test {engine}; '
+                  f'cp {build_dir}/output/readycheck {checker}; '
+                  f'chown root:wheel {engine} {checker}; chmod 555 {engine} {checker}; ' + verify)
+    if stock is not None:
+        stock['installed_verified'] = True
     if program:
         guest.require('set -eu; cp /var/aegvium-build/output/labproxy /var/aegvium-lab-proxy; chmod 555 /var/aegvium-lab-proxy; test "$(sha256 -q /var/aegvium-lab-proxy)" = "' + values['program'] + '"')
     repeat = (ROOT / 'tools/native/engine-repeat.sh').read_bytes().replace(b'BINARY_SHA256', values['binary'].encode())
     with (work / 'native.log').open('wb') as output:
         response = guest.call('sh -s', data=repeat, seconds=180, output=output)
+    if stock is not None:
+        stock.update(repeat_returncode=response.returncode, repeat_log_sha256=digest(work / 'native.log'))
     if response.returncode:
         raise RuntimeError('native-built test execution failed; see native.log')
-    native = parse_native((work / 'native.log').read_text(), values['binary'])
+    native = parse_native((work / 'native.log').read_text(), values['binary'], official=stock is not None)
     if native['receipts']['uid'] != values['uid']:
         raise ValueError('native builder/execution UID mismatch')
+    if stock is not None:
+        if native['case_count'] != 163 or native['receipts']['binary'] != values['binary']:
+            raise ValueError('stock engine execution mismatch')
+        guest.require('set -eu; ' + verify)
+        stock['post_verified'] = True
     return {'build_receipts': values, 'build_log_sha256': digest(log),
             **native, 'log_sha256': digest(work / 'native.log')}
 
@@ -763,7 +802,11 @@ def run():
     stock_case = args.stock_failure[0] if args.stock_failure else None
     component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
     stock_connector = args.official_baseline and args.connector_source_build and args.connector_comparison
-    if stock_connector:
+    stock_engine = args.official_baseline and args.source_build
+    if stock_engine:
+        if sum(bool(value) for value in vars(args).values()) != 2:
+            parser.error('stock engine build excludes all other studies')
+    elif stock_connector:
         if sum(bool(value) for value in vars(args).values()) != 3:
             parser.error('stock connector build excludes all other studies')
     elif args.official_baseline and not component_mode:
@@ -813,7 +856,7 @@ def run():
     build_inputs = BUILD.package(work) if args.source_build or args.lifecycle_source_build else None
     connector_inputs = BUILD.connector_package(work) if args.connector_source_build else None
     source = {name: digest(ROOT / name) for name in git('ls-files').splitlines()}
-    duration = 3600 if args.connector_source_build or args.lab_tls else LIFECYCLE.GUEST_SECONDS if args.lifecycle_source_build else 1800 if args.source_build else (1500 if args.relayd_health_faults or args.relayd_checker_replacements or args.relayd_generations else 1200 if args.relayd_wiring else 900)
+    duration = 3600 if args.connector_source_build or args.lab_tls else LIFECYCLE.GUEST_SECONDS if args.lifecycle_source_build or stock_engine else 1800 if args.source_build else (1500 if args.relayd_health_faults or args.relayd_checker_replacements or args.relayd_generations else 1200 if args.relayd_wiring else 900)
     report = {'schema': 1, 'commit': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),
               'scope': 'ordinary-lifecycle-components-native-build' if args.lifecycle_source_build else 'ordinary-lifecycle-components' if args.lifecycle_components else 'existing-requested-profile',
               'lifecycle_source_build_requested': args.lifecycle_source_build,
@@ -828,6 +871,10 @@ def run():
                           'post_build_reserve_seconds': LIFECYCLE.POST_BUILD_SECONDS if args.lifecycle_source_build else None,
                           'native_build_deadline_seconds': 2400 if args.lab_tls else 1200 if args.source_build or args.lifecycle_source_build else None,
                           'network': 'restrict=on; dynamic loopback-only SSH; no guest egress'}}
+    if stock_engine:
+        report['scope'] = 'stock-native-engine'
+        report['profile']['post_build_reserve_seconds'] = ENGINE_POST_BUILD_SECONDS
+        report['stock_engine'] = {'host_cross_checker_sha256': digest(ROOT / '.tools/research/readycheck-openbsd-amd64')}
     if stock_connector:
         report['scope'] = 'stock-native-connector'
         report['profile']['connector_build_deadline_seconds'] = 3000
@@ -915,7 +962,9 @@ def run():
                     raise RuntimeError('ordinary lifecycle component admission failed; partial counts/hash retained')
             elif args.source_build:
                 print('Offline unprivileged native compilation started.', flush=True)
-                report['native'] = source_build_guest(guest, work, build_inputs, program=args.lab_proxy, build_seconds=2400 if args.lab_tls else 1200)
+                report['native'] = source_build_guest(
+                    guest, work, build_inputs, program=args.lab_proxy,
+                    build_seconds=2400 if args.lab_tls else 1200, stock=report['stock_engine'] if stock_engine else None)
                 report['native_build'] = True
                 checker_hash = report['native']['build_receipts']['checker']
                 report['checker'] = {'sha256': checker_hash, 'installed_verified': True,

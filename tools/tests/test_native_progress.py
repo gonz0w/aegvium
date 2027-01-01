@@ -195,6 +195,8 @@ class RunnerProgressTests(unittest.TestCase):
                 phase, error = stock_fault
                 operations = {'guest_boot': guest_type.return_value.wait, 'fresh_access': rotate,
                               'patch_refresh': refresh, 'native': calls[ENGINE.LIFECYCLE.__name__]}
+                if '--source-build' in flags:
+                    operations['native'] = engine_calls['source_build_guest']
                 if error is None:
                     operations[phase].return_value = {'admitted': False, 'observed_pass_count': 1}
                 else:
@@ -257,6 +259,21 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertEqual(report['progress']['sha256'], hashlib.sha256((work / 'progress.json').read_bytes()).hexdigest())
                 self.assertEqual(report['progress']['result'], journal['result'])
             self.assertEqual(report['teardown']['teardown_verified'], teardown_problem is None)
+            if '--official-baseline' in flags and '--source-build' in flags:
+                self.assertTrue(refresh.call_args.kwargs['official'])
+                self.assertIsNotNone(engine_calls['source_build_guest'].call_args.kwargs['stock'])
+                engine_calls['engine_guest'].assert_not_called()
+                connector_builder.assert_not_called()
+                self.assertEqual(report['scope'], 'stock-native-engine')
+                self.assertEqual(report['profile']['deadline_seconds'], 2400)
+                self.assertEqual(report['profile']['post_build_reserve_seconds'], 240)
+                self.assertEqual(report['profile']['native_build_deadline_seconds'], 1200)
+                if stock_fault:
+                    self.assertFalse(report['native_build'])
+                    self.assertNotIn('checker', report)
+                else:
+                    self.assertTrue(report['native_build'] and report['checker']['native_built'])
+                    self.assertFalse(report['checker']['host_cross_built'])
             if '--official-baseline' in flags and '--connector-source-build' in flags:
                 self.assertTrue(refresh.call_args.kwargs['official'])
                 self.assertTrue(engine_calls['engine_guest'].call_args.kwargs['official'])
@@ -324,7 +341,7 @@ class RunnerProgressTests(unittest.TestCase):
             '--client-identity', '--backend-isolation', '--request-wire']
 
     def test_selected_profiles_complete_exact_plans_without_launching_guest(self):
-        for flags in ([], ['--lifecycle-components'], ['--lifecycle-components', '--official-baseline'], ['--lifecycle-source-build'],
+        for flags in ([], ['--official-baseline', '--source-build'], ['--lifecycle-components'], ['--lifecycle-components', '--official-baseline'], ['--lifecycle-source-build'],
                       ['--lifecycle-source-build', '--official-baseline'], self.wire,
                       ['--lab-proxy', '--connector-comparison', '--connector-source-build', '--configured-caddy'],
                       ['--relayd-traffic', '--relayd-generations', '--relayd-signals', '--relayd-contract', '--relayd-body']):
@@ -333,6 +350,14 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertEqual(status, 0)
                 self.assertTrue(report['passed'])
                 self.assertTrue(all(s['state'] == 'completed' for s in journal['stages']))
+
+    def test_stock_engine_failure_has_no_fallback(self):
+        status, report, journal = self.exercise(
+            ['--official-baseline', '--source-build'], stock_fault=('native', RuntimeError('private marker')))
+        self.assertEqual(status, 1)
+        self.assertFalse(report['passed'])
+        self.assertEqual(report['progress']['stopped_stage'], 'native')
+        self.assertTrue(journal['finished'] and journal['teardown_verified'])
 
     def test_stock_connector_refuses_build_failure_and_execution_drift(self):
         for fault, phase in ((None, None), ('build', 'connector_native_build'),

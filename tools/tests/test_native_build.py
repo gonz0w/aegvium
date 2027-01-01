@@ -149,7 +149,7 @@ class NativeBuildTests(unittest.TestCase):
             asset = work / 'asset'
             asset.write_bytes(b'fixture')
             inputs = {'compiler': asset, 'source': asset,
-                      'compiler_sha256': 'a' * 64, 'source_sha256': 'b' * 64}
+                      'compiler_sha256': 'a' * 64, 'source_sha256': 'b' * 64, 'compiler_executable_sha256': 'a'*64}
             for codes in ((1,), (0, 0, 1)):
                 class Guest:
                     def __init__(self): self.codes = iter(codes); self.commands = []
@@ -164,7 +164,7 @@ class NativeBuildTests(unittest.TestCase):
     def test_reviewed_tls_build_budget_preserves_failure_boundary(self):
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder).resolve(); asset = work / 'asset'; asset.write_bytes(b'fixture')
-            inputs = {'compiler': asset, 'source': asset, 'compiler_sha256': 'a'*64, 'source_sha256': 'b'*64}
+            inputs = {'compiler': asset, 'source': asset, 'compiler_sha256': 'a'*64, 'source_sha256': 'b'*64, 'compiler_executable_sha256': 'a'*64}
             class Guest:
                 def __init__(self): self.calls = []; self.commands = []
                 def require(self, command): self.commands.append(command)
@@ -197,6 +197,74 @@ class NativeBuildTests(unittest.TestCase):
             for bad in (0, True, 3600):
                 with self.assertRaises(ValueError): LAB.patch_guest(Guest(), work, patch_seconds=bad)
 
+    def test_stock_engine_capacity_time_and_native_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder).resolve()
+            asset = work / 'asset'
+            asset.write_bytes(b'fixture')
+            sha = LAB.digest(asset)
+            inputs = dict(compiler=asset, source=asset, compiler_sha256=sha, source_sha256=sha,
+                          compiler_executable_sha256='a'*64)
+            valid = '\n'.join(('BUILD\tuid\t32767', 'BUILD\tcompiler\t'+'a'*64,
+                               'BUILD\tsource\t'+sha, 'BUILD\tbinary\t'+'b'*64, 'BUILD\tchecker\t'+'c'*64))
+            capacity = LAB.LIFECYCLE.STOCK_MIN_KIB
+            with patch.object(LAB.LIFECYCLE, 'stock_capacity', return_value=capacity) as probe:
+                for key in capacity:
+                    probe.return_value = {**capacity, key: capacity[key]-1}
+                    guest = Mock()
+                    with self.assertRaises(ValueError):
+                        LAB.source_build_guest(guest, work, inputs, stock={})
+                    self.assertFalse(guest.mock_calls)
+                probe.return_value = capacity
+                for key in ('compiler_sha256', 'source_sha256'):
+                    guest = Mock()
+                    with self.assertRaises(ValueError):
+                        LAB.source_build_guest(guest, work, {**inputs, key: 'd'*64}, stock={})
+                    self.assertFalse(guest.mock_calls)
+                for fault in ('transfer', 'time', 'build', 'compiler', 'uid', 'checker', 'install', 'repeat', 'count', 'identity', 'post', None):
+                    with self.subTest(fault=fault):
+                        guest = Mock()
+                        guest.remaining.return_value = 1439 if fault == 'time' else 1440
+                        def command(cmd, **kw):
+                            phase = 'transfer'
+                            if 'output' in kw:
+                                phase = 'build' if kw['seconds'] == 1200 else 'repeat'
+                                if phase == 'build':
+                                    script = kw['data']
+                                    self.assertIn(b'/home/aegvium-build/output/readycheck', script)
+                                    self.assertIn(b'a'*64, script)
+                                    self.assertNotIn(b'BUILD_DIRECTORY', script)
+                                    text = {'compiler': valid.replace('a'*64, 'd'*64),
+                                            'uid': valid.replace('32767', '89'),
+                                            'checker': valid.rsplit('\n', 1)[0]}.get(fault, valid)
+                                    kw['output'].write(text.encode())
+                            return subprocess.CompletedProcess([], int(phase == fault))
+                        guest.call.side_effect = command
+                        if fault == 'install':
+                            guest.require.side_effect = [None, RuntimeError()]
+                        if fault == 'post':
+                            guest.require.side_effect = [None, None, RuntimeError()]
+                        stock = {}
+                        with patch.object(LAB, 'parse_native', return_value={
+                                'receipts': {'uid': '32767', 'binary': ('d' if fault == 'identity' else 'b')*64},
+                                'case_count': 162 if fault == 'count' else 163}) as parse:
+                            if fault:
+                                with self.assertRaises((ValueError, RuntimeError, TimeoutError)):
+                                    LAB.source_build_guest(guest, work, inputs, stock=stock)
+                                if fault not in ('count', 'identity', 'post'):
+                                    parse.assert_not_called()
+                                self.assertFalse(stock.get('post_verified'))
+                            else:
+                                LAB.source_build_guest(guest, work, inputs, stock=stock)
+                                self.assertTrue(parse.call_args.kwargs['official'])
+                                self.assertTrue(stock['installed_verified'] and stock['post_verified'])
+                                self.assertEqual(stock['available_kib'], capacity)
+                                for call in guest.require.call_args_list[-2:]:
+                                    for digest in ('b'*64, 'c'*64):
+                                        self.assertIn(digest, call.args[0])
+                                self.assertIn('cp /home/aegvium-build/output/readycheck',
+                                              guest.require.call_args_list[-2].args[0])
+
     def test_native_checker_install_uses_build_receipt_and_rejects_legacy_output(self):
         valid = '\n'.join(('BUILD\tuid\t32767', 'BUILD\tcompiler\t' + 'a'*64,
                            'BUILD\tsource\t' + 'b'*64, 'BUILD\tbinary\t' + 'c'*64,
@@ -204,7 +272,7 @@ class NativeBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder).resolve()
             asset = work / 'asset'; asset.write_bytes(b'fixture')
-            inputs = {'compiler': asset, 'source': asset, 'compiler_sha256': 'a'*64, 'source_sha256': 'b'*64}
+            inputs = {'compiler': asset, 'source': asset, 'compiler_sha256': 'a'*64, 'source_sha256': 'b'*64, 'compiler_executable_sha256': 'a'*64}
             for complete in (True, False):
                 class Guest:
                     def __init__(self): self.commands = []; self.count = 0
@@ -246,7 +314,7 @@ class NativeBuildTests(unittest.TestCase):
             with self.assertRaises(ValueError):LAB.parse_build(bad,'b'*64,program=True)
         with tempfile.TemporaryDirectory() as folder:
             work=Path(folder).resolve();asset=work/'asset';asset.write_bytes(b'fixture')
-            inputs={'compiler':asset,'source':asset,'compiler_sha256':'a'*64,'source_sha256':'b'*64}
+            inputs={'compiler':asset,'source':asset,'compiler_sha256':'a'*64,'source_sha256':'b'*64,'compiler_executable_sha256':'a'*64}
             class Guest:
                 def __init__(self):self.commands=[];self.count=0
                 def require(self,command):self.commands.append(command)
