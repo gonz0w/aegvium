@@ -1,8 +1,84 @@
 # Existing connector comparison
 
-Source review and bounded native API comparison dated 2026-10-14; full server/appliance comparison incomplete. [Scoped assessment](../milestones/M1/CONNECTOR-ASSESSMENT.md), [source fingerprints/anchors](../../research/coraza/connector-source-comparison.json) and [proposed ADR](../architecture/adr-0001-ingress-inspection.md).
+The stock comparison below updates the original 2026-10-14 source and API review. Historical observations retain their original scope. [Scoped assessment](../milestones/M1/CONNECTOR-ASSESSMENT.md), [source fingerprints/anchors](../../research/coraza/connector-source-comparison.json) and [proposed ADR](../architecture/adr-0001-ingress-inspection.md).
 
 The reviewed coraza-caddy v2.6.2 tag resolves to the existing pinned commit `82b47274c867754b5c91285b2671dfb2f6e2690f`. Ten selected blobs match their Git object identities; LICENSE/go.mod SHA-256 values match the earlier dependency review. This is GitHub source provenance, not signed-release or installed-binary attribution. That original source-only assessment added no dependency or execution. The subsequent [isolated execution module](../../research/connector/README.md), [dependency review](dependency-review.md) and [ADR-0002](../architecture/adr-0002-isolated-connector-comparison.md) now add private fixture execution, while leaving the companion graph unchanged.
+
+## Stock OpenBSD 7.9 recommendation
+
+For [M1 issue #15](https://github.com/gonz0w/aegvium/issues/15), keep strict
+Caddy as the single-process reference. Retain relayd TCP passthrough for
+comparison only where independent dispatch to healthy inspectors justifies
+a second service. The ordinary loopback runs do not demonstrate that benefit.
+With passthrough the companion holds the TLS key and checks SNI against HTTP
+authority. Terminating TLS at relayd keeps the key outside the companion but
+loses the original SNI in PROXY v1. **Neither arrangement demonstrates both
+frontend key custody and mandatory inspection** as required by the separate
+[M2 decision](../architecture/adr-0010-frontend-key-mandatory-inspector.md).
+No runtime selection follows.
+
+| Decision | Strict Caddy with coraza-caddy | Stock relayd with Go companion |
+| --- | --- | --- |
+| Who checks authority? | In [#164](https://github.com/gonz0w/aegvium/pull/164), strict mode returned 421 with no backend call for mismatched hosts. Permissive mode forwarded. Caddy accepted the tested alternative Host port. | The TLS-at-relayd control forwarded the mismatch. The [earlier passthrough study](#companion-tls-ownership-comparison) rejected it and the wrong port. TCP avoids a second HTTP parser. Earlier HTTP pipeline failures and half-close variance still stand. |
+| Who owns identity and privilege? | The configured child combines TLS, inspection and proxying under an unprivileged account. The direct peer needs no local proxy assertion. A single process holds both key and backend access. | Passthrough requires a trusted sender for PROXY metadata. The privileged guest setup owns PF and relayd lifecycle. The unprivileged companion depends on that ordering and needs key access. Sender filtering alone leaves backend isolation separate. |
+| Who handles failures? | The connector maps the tested reader errors to 500 in the API harness. The integration must invalidate pooled rules when file content changes under an unchanged configuration string. | Raw middleware returned 200 without forwarding on the same errors. The companion has to enforce explicit errors, bounded replay, body lifetime, cancellation and cleanup. Route replacement also needs coordination with relayd health and shutdown. |
+| What does denial prevent? | The API request denials prevented backend calls. Configured response denials returned 406 after one backend call each. | The engine API showed the same distinction. A blocked response cannot undo application work. Do not retry a request on that basis or infer full response coverage from these examples. |
+
+### Recovery and cost with TLS at relayd
+
+The [matched run](https://github.com/gonz0w/aegvium/pull/166) used fresh
+connections. In each arm 25 measured connections produced 22 backend effects.
+Invalid configuration left service intact. A held request completed across
+replacement dispatch, removed routes returned 421, and rollback restored the
+original route. An outage returned 502 without an effect and the first request
+after restoration returned 200. Dispatch overlap does not establish atomic
+activation or explain the [earlier reload failure](https://github.com/gonz0w/aegvium/issues/105).
+
+| One sequential run | Caddy | relayd terminating TLS + companion |
+| --- | ---: | ---: |
+| Median of 16 steady requests (ms) | 27.413 | 79.965 |
+| Serving CPU delta from warm to steady (ms) | 290 | 1,200 |
+| Highest sampled summed RSS (KiB) | 68,932 | 77,620 |
+| Replacement acknowledgement (ms) | 16.586 | 205.265 |
+| Active JSON (bytes) | 2,685 | 226 |
+
+Caddy ran first under QEMU TCG with two CPUs and 2 GiB RAM. The guest built
+the connector and the host cross-built the companion. CPU time is quantized,
+RSS can count shared pages repeatedly, and JSON excludes relayd configuration,
+trust material, logs and temporary storage. These [samples](../milestones/M1/MATCHED-RESOURCES.md)
+cannot rank capacity or predict resource use with TLS moved into the companion.
+
+### Protocol limits with TLS in the companion
+
+In [#167](https://github.com/gonz0w/aegvium/pull/167), each arm returned five
+verified HTTP/1.1 successes with exact bytes and one backend effect apiece,
+including fixed and chunked JSON. Caddy reused the connection four times after the
+initial acquisition. The companion closed after every response. No forwarded
+identity headers reached the backend. All eight guest PF views matched after
+restoration. Shared loopback addresses cannot distinguish the address used
+inside inspection from the socket peer.
+
+Both clients received the entire finite response. Neither acknowledged the
+prefix within [250 ms](../milestones/M1/PROTOCOL-COMPARISON.md). This cannot
+locate the delay or predict sustained streaming. Upgrades can leave HTTP
+inspection after hijack. Keep upgraded frames, indefinite streams, HTTP/2 and
+HTTP/3 outside the demonstrated profile.
+
+### Maintenance and decision limits
+
+Caddy reduces custom transaction and proxy code but adds framework updates,
+module licensing and pool invalidation to release review. The #167 offline
+build checked 155 target modules and 205 notice files. Its four loaded graph
+scans reported zero advisory IDs after the [reviewed refresh](../architecture/adr-0003-research-advisory-refresh.md).
+Earlier findings below belong to earlier graphs. A smaller companion module
+graph still leaves Aegvium responsible for coordinating two services, policy
+restoration, key rotation, route rollback and bounded shutdown.
+
+Keep #15 open for the remaining parser and identity evidence. The 52-row
+wire comparison remains unexecuted. Track parser work under #16, CRS coverage
+under #17, adoption under #18 and product identity under #21. The linked PRs
+retain distinct source, commands, failures, skips and teardown records.
+Revising this recommendation changes no installed service or evidence.
 
 ## Behavioral and maintenance boundary
 
@@ -31,7 +107,7 @@ The [loaded advisory record](../../research/connector/advisory-review.json) repo
 
 ## Comparative work still required under #15
 
-The existing connector API fixture builds natively under [CB-01–04](../milestones/M1/CONNECTOR-NATIVE-BUILD.md), and [CS-01–04](../milestones/M1/CONFIGURED-CADDY.md) adds the configured server/TLS/reverse-proxy outcome below. Remaining comparison work includes the supported frontend authority/local-sender policy, persistent/streaming behavior, broader request/response corpus, in-flight failure/drain/reload and resource/performance cases. Preserve unsupported capabilities and historical failures. No speed, memory or security superiority follows from module counts, this API harness or source review. The recommendation remains proposed and broad #15 acceptance stays open.
+See the [stock assessment](#stock-openbsd-79-recommendation) for subsequent recovery, resource and protocol results. Wider parser, sender, streaming and response coverage remains open. The following component studies describe their own candidates.
 
 ## Actual configured server comparison
 
