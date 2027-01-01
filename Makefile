@@ -121,7 +121,10 @@ research-labproxy-cross: storage-preflight
 research-lab-proxy: storage-image-preflight
 	python3 tools/native-engine.py --lab-proxy
 
-.PHONY: research-native-lab
+.PHONY: research-native-lab research-native-official-lab
+research-native-official-lab: storage-image-preflight
+	python3 tools/native-engine.py --official-baseline --source-build --lab-proxy
+
 research-native-lab: storage-image-preflight
 	python3 tools/native-engine.py --source-build --lab-proxy
 

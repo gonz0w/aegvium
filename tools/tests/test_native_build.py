@@ -265,6 +265,61 @@ class NativeBuildTests(unittest.TestCase):
                                 self.assertIn('cp /home/aegvium-build/output/readycheck',
                                               guest.require.call_args_list[-2].args[0])
 
+    def test_stock_companion_reserves_two_repeats_and_checks_cli_install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder).resolve()
+            asset = work / 'asset'
+            asset.write_bytes(b'fixture')
+            sha = LAB.digest(asset)
+            inputs = dict(compiler=asset, source=asset, compiler_sha256=sha,
+                          source_sha256=sha, compiler_executable_sha256='a'*64)
+            capacity = {'home': 1792*1024, 'var': 192*1024}
+            for fault in ('home', 'var', 'time', 'missing', 'install', 'post', None):
+                with self.subTest(fault=fault):
+                    available = dict(capacity)
+                    if fault in available:
+                        available[fault] -= 1
+                    guest = Mock()
+                    guest.remaining.return_value = 1619 if fault == 'time' else 1620
+                    def call(cmd, **kw):
+                        if 'output' in kw and kw['seconds'] == 1200:
+                            self.assertIn(b'AEGVIUM_BUILD_PROGRAM=1', kw['data'])
+                            self.assertIn(b'/home/aegvium-build/output/labproxy', kw['data'])
+                            values = dict(uid='32767', compiler='a'*64, source=sha,
+                                          binary='b'*64, checker='c'*64)
+                            if fault != 'missing':
+                                values['program'] = 'd'*64
+                            for name, value in values.items():
+                                kw['output'].write(f'BUILD\t{name}\t{value}\n'.encode())
+                        return subprocess.CompletedProcess([], 0)
+                    guest.call.side_effect = call
+                    if fault in ('install', 'post'):
+                        guest.require.side_effect = [None]*(1 if fault == 'install' else 2) + [RuntimeError()]
+                    stock = {}
+                    native = {'case_count': 163, 'receipts': {'uid': '32767', 'binary': 'b'*64}}
+                    with patch.object(LAB.LIFECYCLE, 'stock_capacity', return_value=available), \
+                            patch.object(LAB, 'parse_native', return_value=native) as parse:
+                        if fault:
+                            with self.assertRaises((ValueError, TimeoutError, RuntimeError)):
+                                LAB.source_build_guest(guest, work, inputs, program=True, stock=stock)
+                            self.assertFalse(stock.get('post_verified'))
+                            if fault != 'post':
+                                parse.assert_not_called()
+                            if fault in capacity:
+                                guest.call.assert_not_called()
+                            if fault == 'time':
+                                self.assertEqual(guest.call.call_count, 2)
+                            continue
+                        LAB.source_build_guest(guest, work, inputs, program=True, stock=stock)
+                        self.assertEqual(stock['required_remaining_seconds'], 1620)
+                        self.assertTrue(stock['installed_verified'] and stock['post_verified'])
+                        install, check = [c.args[0] for c in guest.require.call_args_list[-2:]]
+                        self.assertIn('cp /home/aegvium-build/output/labproxy /var/aegvium-lab-proxy', install)
+                        self.assertIn('chown root:wheel', install)
+                        for command in (install, check):
+                            for value in ('b'*64, 'c'*64, 'd'*64):
+                                self.assertIn(value, command)
+
     def test_native_checker_install_uses_build_receipt_and_rejects_legacy_output(self):
         valid = '\n'.join(('BUILD\tuid\t32767', 'BUILD\tcompiler\t' + 'a'*64,
                            'BUILD\tsource\t' + 'b'*64, 'BUILD\tbinary\t' + 'c'*64,

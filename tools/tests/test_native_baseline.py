@@ -109,7 +109,9 @@ class BaselineTests(unittest.TestCase):
                 git.assert_not_called()
 
     def test_unsupported_official_profiles_fail_before_preflight(self):
-        for flags in ([], ['--source-build', '--lab-proxy'], ['--source-build', '--connector-comparison'],
+        for flags in ([], ['--lab-proxy'], ['--source-build', '--lab-proxy', '--lab-tls'],
+                      ['--source-build', '--lab-proxy', '--inject-failure', 'test'],
+                      ['--source-build', '--lab-proxy', '--relayd-config'], ['--source-build', '--connector-comparison'],
                       ['--source-build', '--inject-failure', 'test'], ['--source-build', '--relayd-generations'],
                       ['--source-build', '--lifecycle-source-build'], ['--connector-source-build'], ['--lifecycle-components', '--relayd-config'],
                       ['--lifecycle-source-build', '--inject-failure', 'test'],

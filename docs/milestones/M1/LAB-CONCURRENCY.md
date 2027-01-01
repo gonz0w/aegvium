@@ -21,3 +21,47 @@ The new seven workload effects plus two new serialized allow controls and prior 
 Host real-WAF workload tests, Go/vet/race/cross, offline export and 63 local checks passed. The initial Python fake-builder fixture used macOS's aliased /var temporary path and was rejected by existing strict file checks; only fixture resolution changed. Original failure log hash is retained. The single signed native source-build/run passed with authenticated 34 patches/zero pending/reboot, bootstrap rejection, source/base invariance and process/backend/listener/foreground relayd/socket/TLS-assets/VM cleanup, without escalation. No native failure or expectation weakening. Advisory scan still reports zero affected imported packages/reachable symbols plus five module-only x/net HTTP/2 findings; pins unchanged and selected-graph review/refresh remains #13 work.
 
 LC-01–04 bounded implementation/qualification is complete pending review. Original installed image/relayd attribution, sender containment/frontend authority, Caddy parity, authenticated rules updates and hard resource/performance/security/appliance acceptance remain gates. No service enable, live network, product or BootWeave schema change.
+
+## Stock companion comparison (#15)
+
+SL-01. Revisit the earlier serialized reload failure on the accepted
+OpenBSD 7.9 amd64 baseline with the existing [transport diagnostics](REQUEST-WIRE.md#ordinary-transport-diagnostic-follow-up).
+Use only `--official-baseline --source-build --lab-proxy` via
+`make research-native-official-lab`. Reject injection, other studies
+and missing native output. Keep the separate stock engine profile intact.
+
+SL-02. Apply the [stock engine build gates](NATIVE-ENGINE.md#stock-engine-and-readiness-checker-build-14)
+to the same source export plus the existing CLI build step. Require 1,792 MiB
+available on separate /home and 192 MiB serving /var. Reserve 1,200 seconds
+for compilation plus 420 seconds for installation, two 180-second repeats
+and verification. Keep the 2,400-second total, two CPUs, 2 GiB RAM,
+restricted loopback and no guest egress. Match all three UID 32767 outputs
+to their root-owned 0555 installations, actual run receipts and post-run
+hashes. Host binaries cannot substitute for guest output.
+
+SL-03. Reject mixed modes, insufficient space or time, missing CLI, changed
+execution identity and incomplete composition in host tests. Run local
+verification, focused transport helper race tests, vet and cross-builds.
+One approved stock snapshot after signed verification, 65 GB combined and
+10 GB additional peak, no retry. Require 163 ordinary cases, 42 serialized
+paths, three load phases and seven startup rejects. Keep exact responses,
+backend effects, call counts, timeouts and cleanup. Preserve redacted
+partial results separately on failure. A repeat cannot establish the cause
+of the earlier failure. No later wire study, runtime adoption or service
+activation. Rollback removes the stock companion selector and keeps evidence.
+
+### Stock companion result
+
+[PR #163](https://github.com/gonz0w/aegvium/pull/163) records signed
+`0230f0d63150422d09ff7549204cc0ca9d92ce77`, tree
+`b3e12025ca7bbd25b82909768c4bb272f74d36b5`, and stock OpenBSD 7.9 amd64
+run `0b331951-0330-48b8-819c-8dbcad662599`. Report SHA-256
+`58aef40f1b5ceaccd0819da417e03764f98f63c020c80d257470409e47b0f849`.
+
+All 163 engine cases, 42 companion paths, three load phases and seven
+startup rejections passed using guest-built outputs. All 53 transport
+records reconciled, including the four expected negative outcomes.
+The three previously failing reload cases met their response and backend
+effect expectations. Source, base, application, listener, TLS and VM
+teardown checks passed. The [original failure](../../../research/native/request-wire-native-failure.json)
+remains unexplained. This run did not include the later 52-row wire study.

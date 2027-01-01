@@ -457,6 +457,16 @@ def parse_build(text, source_hash, program=False):
 
 
 ENGINE_POST_BUILD_SECONDS = 240
+COMPANION_POST_BUILD_SECONDS = ENGINE_POST_BUILD_SECONDS + 180
+COMPANION_MIN_KIB = {'home': 1792 * 1024, 'var': 192 * 1024}
+
+
+def installed_hash_checks(values):
+    paths = {'binary': '/var/aegvium-lab/engine.test', 'checker': '/var/aegvium-lab-readycheck'}
+    if 'program' in values:
+        paths['program'] = '/var/aegvium-lab-proxy'
+    return '; '.join(f'test "$(sha256 -q {path})" = "{values[key]}"' for key, path in paths.items())
+
 
 
 def source_build_guest(guest, work, inputs, program=False, build_seconds=1200, *, stock=None):
@@ -464,11 +474,12 @@ def source_build_guest(guest, work, inputs, program=False, build_seconds=1200, *
         raise ValueError("unreviewed native build budget")
     build_dir = '/var/aegvium-build'
     if stock is not None:
-        if program or build_seconds != 1200:
+        if build_seconds != 1200:
             raise ValueError('unsupported stock engine build')
         available = LIFECYCLE.stock_capacity(guest)
-        stock.update(available_kib=available, minimum_kib=LIFECYCLE.STOCK_MIN_KIB)
-        if any(available[k] < v for k, v in LIFECYCLE.STOCK_MIN_KIB.items()):
+        minimum = COMPANION_MIN_KIB if program else LIFECYCLE.STOCK_MIN_KIB
+        stock.update(available_kib=available, minimum_kib=minimum)
+        if any(available[k] < v for k, v in minimum.items()):
             raise ValueError('insufficient stock engine build capacity')
         for name in ('compiler', 'source'):
             if digest(inputs[name]) != inputs[name + '_sha256']:
@@ -489,7 +500,7 @@ def source_build_guest(guest, work, inputs, program=False, build_seconds=1200, *
     script = script.replace(b'BUILD_LAB_PROGRAM', b'1' if program else b'0')
     log = work / 'build.log'
     if stock is not None:
-        required = build_seconds + ENGINE_POST_BUILD_SECONDS
+        required = build_seconds + (COMPANION_POST_BUILD_SECONDS if program else ENGINE_POST_BUILD_SECONDS)
         stock.update(required_remaining_seconds=required, budget_reserved=guest.remaining(required) >= required)
         if not stock['budget_reserved']:
             raise TimeoutError('stock engine build reserve unavailable')
@@ -507,16 +518,17 @@ def source_build_guest(guest, work, inputs, program=False, build_seconds=1200, *
         stock['build_receipts'] = values
     engine = '/var/aegvium-lab/engine.test'
     checker = '/var/aegvium-lab-readycheck'
-    verify = (f'test "$(sha256 -q {engine})" = "{values["binary"]}"; '
-              f'test "$(sha256 -q {checker})" = "{values["checker"]}"')
-    guest.require('set -eu; mkdir /var/aegvium-lab; chmod 755 /var/aegvium-lab; '
-                  f'cp {build_dir}/output/engine.test {engine}; '
-                  f'cp {build_dir}/output/readycheck {checker}; '
-                  f'chown root:wheel {engine} {checker}; chmod 555 {engine} {checker}; ' + verify)
+    verify = installed_hash_checks(values)
+    install = ('set -eu; mkdir /var/aegvium-lab; chmod 755 /var/aegvium-lab; '
+               f'cp {build_dir}/output/engine.test {engine}; '
+               f'cp {build_dir}/output/readycheck {checker}; ')
+    outputs = f'{engine} {checker}'
+    if program:
+        install += f'cp {build_dir}/output/labproxy /var/aegvium-lab-proxy; '
+        outputs += ' /var/aegvium-lab-proxy'
+    guest.require(install + f'chown root:wheel {outputs}; chmod 555 {outputs}; ' + verify)
     if stock is not None:
         stock['installed_verified'] = True
-    if program:
-        guest.require('set -eu; cp /var/aegvium-build/output/labproxy /var/aegvium-lab-proxy; chmod 555 /var/aegvium-lab-proxy; test "$(sha256 -q /var/aegvium-lab-proxy)" = "' + values['program'] + '"')
     repeat = (ROOT / 'tools/native/engine-repeat.sh').read_bytes().replace(b'BINARY_SHA256', values['binary'].encode())
     with (work / 'native.log').open('wb') as output:
         response = guest.call('sh -s', data=repeat, seconds=180, output=output)
@@ -803,8 +815,9 @@ def run():
     component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
     stock_connector = args.official_baseline and args.connector_source_build and args.connector_comparison
     stock_engine = args.official_baseline and args.source_build
+    stock_companion = stock_engine and args.lab_proxy
     if stock_engine:
-        if sum(bool(value) for value in vars(args).values()) != 2:
+        if sum(bool(value) for value in vars(args).values()) != (3 if stock_companion else 2):
             parser.error('stock engine build excludes all other studies')
     elif stock_connector:
         if sum(bool(value) for value in vars(args).values()) != 3:
@@ -875,6 +888,10 @@ def run():
         report['scope'] = 'stock-native-engine'
         report['profile']['post_build_reserve_seconds'] = ENGINE_POST_BUILD_SECONDS
         report['stock_engine'] = {'host_cross_checker_sha256': digest(ROOT / '.tools/research/readycheck-openbsd-amd64')}
+    if stock_companion:
+        report['scope'] = 'stock-native-companion'
+        report['profile']['post_build_reserve_seconds'] = COMPANION_POST_BUILD_SECONDS
+        report['stock_engine']['host_cross_program_sha256'] = digest(ROOT / '.tools/research/labproxy-openbsd-amd64')
     if stock_connector:
         report['scope'] = 'stock-native-connector'
         report['profile']['connector_build_deadline_seconds'] = 3000
@@ -998,9 +1015,22 @@ def run():
                 report['relayd_contract'] = relayd_contract_guest(guest, work, checker_hash)
         if args.lab_proxy:
             with progress.stage('lab_proxy'):
-                report['lab_proxy'] = LAB_PROXY.guest_run(guest, work, report['native']['receipts']['binary'], checker_hash, native_program=report['native'].get('build_receipts',{}).get('program'))
-                if not report['lab_proxy']['admitted']:
+                built = report['native'].get('build_receipts', {})
+                program_hash = built.get('program')
+                if args.source_build and not program_hash:
+                    raise ValueError('missing native companion output')
+                result = LAB_PROXY.guest_run(guest, work, report['native']['receipts']['binary'],
+                                             checker_hash, native_program=program_hash)
+                report['lab_proxy'] = result
+                if not result['admitted']:
                     raise RuntimeError('lab proxy composition failed; partial receipts retained')
+                if stock_companion:
+                    identities = {'engine': 'binary', 'checker': 'checker', 'program': 'program', 'uid': 'uid'}
+                    if not result['native_program'] or any(
+                            result['receipts'][k] != built[v] for k, v in identities.items()):
+                        raise ValueError('stock companion execution mismatch')
+                    guest.require('set -eu; ' + installed_hash_checks(built))
+                    report['stock_engine']['companion_post_verified'] = True
         if args.lab_tls:
             with progress.stage('lab_tls'):
                 report['lab_tls'] = LAB_TLS.guest_run(guest, work, report['native']['receipts']['binary'], checker_hash, report['native']['build_receipts']['program'])
