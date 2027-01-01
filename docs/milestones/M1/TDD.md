@@ -114,3 +114,8 @@ The [owned file input packet](LAB-ROUTING.md#owned-file-input-follow-up) adds FI
 The [private source export packet](NATIVE-ENGINE.md#reproducible-private-source-exports) adds SE-01–04: fixed tar/gzip metadata, deterministic ordering and verified atomic publication shared by engine/connector exports. Owned host fixtures cover content/metadata variation and partial-write/verification/publication failures; two offline exports of each real module must retain equal manifest/archive identities. This is host build tooling, separate from native compiler output reproducibility and paused runtime qualification.
 
 The [cleanup/finalization packet](NATIVE-ENGINE.md#consolidated-cleanup-and-finalization-repair) adds CF-01–04 as one outcome: strict atomic supervisor receipts, independent absence/integrity gates, failed-publication handling and their fault regressions. Existing fake profiles and real owned host-child controls remain separate from one exclusive ordinary native component repeat; no affected traffic/security validation resumes.
+
+[MR-01–04](MATCHED-RESOURCES.md) adds an opt-in matched resource, reload
+and recovery comparison after all stock configured-server controls pass.
+Run `make research-native-official-matched` with explicit reviewed image
+limits. Keep its samples separate from capacity or adoption decisions.

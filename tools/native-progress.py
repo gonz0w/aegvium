@@ -32,7 +32,8 @@ def plan(args):
         ('relayd_body', args.relayd_body), ('relayd_traffic', args.relayd_traffic),
         ('connector_native_build', args.connector_source_build),
         ('connector_comparison', args.connector_comparison),
-        ('configured_caddy', args.configured_caddy), ('subset_gate', True),
+        ('configured_caddy', args.configured_caddy),
+        ('matched_resources', getattr(args, 'matched_resources', False)), ('subset_gate', True),
     ]
     return stages + [name for name, selected in optional if selected]
 

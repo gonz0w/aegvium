@@ -112,59 +112,7 @@ func configuredCaddyChild(t *testing.T) {
 	if root == "" || os.Getenv("XDG_CONFIG_HOME") != filepath.Join(root, "config") || os.Getenv("XDG_DATA_HOME") != filepath.Join(root, "data") {
 		t.Fatal("owned child paths required")
 	}
-	makeKey := func() *ecdsa.PrivateKey {
-		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return key
-	}
-	caKey := makeKey()
-	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "owned fixture CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
-	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, &caKey.PublicKey, caKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ca, err = x509.ParseCertificate(caDER)
-	if err != nil {
-		t.Fatal(err)
-	}
-	leaf := func(serial int64, names []string, untrusted bool) (tls.Certificate, []byte, []byte) {
-		key := makeKey()
-		template := &x509.Certificate{SerialNumber: big.NewInt(serial), DNSNames: names, NotBefore: ca.NotBefore, NotAfter: ca.NotAfter, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
-		issuer, signing := ca, caKey
-		if untrusted {
-			issuer, signing = template, key
-		}
-		der, err := x509.CreateCertificate(rand.Reader, template, issuer, &key.PublicKey, signing)
-		if err != nil {
-			t.Fatal(err)
-		}
-		keyDER, err := x509.MarshalPKCS8PrivateKey(key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		certPEM, keyPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
-		cert, err := tls.X509KeyPair(certPEM, keyPEM)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return cert, certPEM, keyPEM
-	}
-	_, certPEM, keyPEM := leaf(2, []string{"app.test", "api.test", "alt.test"}, false)
-	valid, _, _ := leaf(3, []string{"api.test"}, false)
-	wrong, _, _ := leaf(4, []string{"wrong.test"}, false)
-	untrusted, _, _ := leaf(5, []string{"api.test"}, true)
-	write := func(name string, data []byte) string {
-		path := filepath.Join(root, name)
-		if err := os.WriteFile(path, data, 0600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	certFile, keyFile, caFile := write("leaf.pem", certPEM), write("leaf.key", keyPEM), write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}))
-	pool := x509.NewCertPool()
-	pool.AddCert(ca)
+	certFile, keyFile, caFile, pool, valid, wrong, untrusted := serverCertificates(t, root)
 	var mu sync.Mutex
 	var effects []serverEffect
 	var certMode atomic.Int32
@@ -424,4 +372,61 @@ func configuredCaddyChild(t *testing.T) {
 		t.Fatal("unexpected config autosave")
 	}
 	serverEmit(map[string]any{"kind": "server-cleanup", "caddy_stopped": true, "backends_joined": true, "listeners_absent": true, "autosave_absent": true})
+}
+
+func serverCertificates(t *testing.T, root string) (string, string, string, *x509.CertPool, tls.Certificate, tls.Certificate, tls.Certificate) {
+	makeKey := func() *ecdsa.PrivateKey {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	caKey := makeKey()
+	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "owned fixture CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
+	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca, err = x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := func(serial int64, names []string, untrusted bool) (tls.Certificate, []byte, []byte) {
+		key := makeKey()
+		template := &x509.Certificate{SerialNumber: big.NewInt(serial), DNSNames: names, NotBefore: ca.NotBefore, NotAfter: ca.NotAfter, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+		issuer, signing := ca, caKey
+		if untrusted {
+			issuer, signing = template, key
+		}
+		der, err := x509.CreateCertificate(rand.Reader, template, issuer, &key.PublicKey, signing)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		certPEM, keyPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
+		cert, err := tls.X509KeyPair(certPEM, keyPEM)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cert, certPEM, keyPEM
+	}
+	_, certPEM, keyPEM := leaf(2, []string{"app.test", "api.test", "alt.test"}, false)
+	valid, _, _ := leaf(3, []string{"api.test"}, false)
+	wrong, _, _ := leaf(4, []string{"wrong.test"}, false)
+	untrusted, _, _ := leaf(5, []string{"api.test"}, true)
+	write := func(name string, data []byte) string {
+		path := filepath.Join(root, name)
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	certFile, keyFile, caFile := write("leaf.pem", certPEM), write("leaf.key", keyPEM), write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}))
+	pool := x509.NewCertPool()
+	pool.AddCert(ca)
+	return certFile, keyFile, caFile, pool, valid, wrong, untrusted
 }

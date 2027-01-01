@@ -167,7 +167,7 @@ class RunnerProgressTests(unittest.TestCase):
                 stack.enter_context(patch.object(ENGINE, name, return_value={**built, 'admitted': True}))
             modules = [ENGINE.WIRING, ENGINE.SIGNALS, ENGINE.BODY, ENGINE.LAB_PROXY, ENGINE.LAB_TLS,
                        ENGINE.SENDER, ENGINE.CLIENT_IDENTITY, ENGINE.BACKEND_ISOLATION,
-                       ENGINE.REQUEST_WIRE, ENGINE.CONNECTOR, ENGINE.CONFIGURED, ENGINE.LIFECYCLE]
+                       ENGINE.REQUEST_WIRE, ENGINE.CONNECTOR, ENGINE.CONFIGURED, ENGINE.MATCHED, ENGINE.LIFECYCLE]
             calls = {}
             for module in modules:
                 calls[module.__name__] = stack.enter_context(patch.object(module, 'guest_run',
@@ -186,6 +186,9 @@ class RunnerProgressTests(unittest.TestCase):
                 lab.return_value.update(native_program=False, receipts={
                     'program': digest, 'checker': digest, 'engine': digest, 'uid': '32767'})
                 configured = calls[ENGINE.CONFIGURED.__name__]
+                matched = calls[ENGINE.MATCHED.__name__]
+                if connector_fault == 'metrics':
+                    matched.return_value['admitted'] = False
                 if connector_fault == 'control':
                     lab.return_value['receipts']['program'] = 'e'*64
                 elif connector_fault in ('binary', 'uid'):
@@ -316,7 +319,10 @@ class RunnerProgressTests(unittest.TestCase):
                 else:
                     self.assertTrue(connector_builder.call_args.kwargs['official'])
                 self.assertFalse(report['native_build'])
-                self.assertEqual(report['scope'], 'stock-configured-caddy' if stock_caddy else 'stock-native-connector')
+                scope = 'stock-configured-caddy' if stock_caddy else 'stock-native-connector'
+                if '--matched-resources' in flags:
+                    scope = 'stock-matched-resources'
+                self.assertEqual(report['scope'], scope)
                 self.assertEqual(report['profile']['deadline_seconds'], 3600)
                 self.assertEqual(report['profile']['connector_build_deadline_seconds'], 3000)
                 if connector_fault in ('build', 'control'):
@@ -325,6 +331,12 @@ class RunnerProgressTests(unittest.TestCase):
                     self.assertTrue(comparison.call_args.kwargs['require_native'])
                     self.assertEqual(comparison.call_args.kwargs['native_binary'], digest)
                 selected = {ENGINE.CONNECTOR.__name__}
+                if '--matched-resources' in flags:
+                    selected.add(ENGINE.MATCHED.__name__)
+                    if connector_fault and connector_fault != 'metrics':
+                        matched.assert_not_called()
+                    else:
+                        matched.assert_called_once_with(guest_type.return_value, work, lab.return_value, digest)
                 if stock_caddy:
                     selected.update((ENGINE.LAB_PROXY.__name__, ENGINE.CONFIGURED.__name__))
                     self.assertIsNone(lab.call_args.kwargs['native_program'])
@@ -415,6 +427,21 @@ class RunnerProgressTests(unittest.TestCase):
         self.assertFalse(report['passed'])
         self.assertEqual(report['progress']['stopped_stage'], 'native')
         self.assertTrue(journal['finished'] and journal['teardown_verified'])
+
+    def test_matched_only_after_configured_admission(self):
+        for fault, stopped in ((None, None), ('admitted','configured_caddy'),
+                               ('identity','connector_comparison'), ('metrics','matched_resources')):
+            with self.subTest(fault=fault):
+                status, report, journal = self.exercise(
+                    ['--official-baseline', '--lab-proxy', '--connector-comparison',
+                     '--connector-source-build', '--configured-caddy', '--matched-resources'],
+                    connector_fault=fault)
+                self.assertEqual(status, int(bool(fault)))
+                self.assertEqual(report['passed'], fault is None)
+                self.assertEqual([s['name'] for s in journal['stages'][-3:]],
+                                 ['configured_caddy', 'matched_resources', 'subset_gate'])
+                self.assertEqual(report['progress']['stopped_stage'], stopped)
+                self.assertTrue(journal['finished'] and journal['teardown_verified'])
 
     def test_stock_configured_caddy_requires_controls_and_same_native_output(self):
         for fault in (None, 'control', 'build', 'identity', 'binary', 'uid', 'native_binary', 'admitted'):

@@ -12,6 +12,7 @@ if pgrep -x relayd >/dev/null; then exit 1; else [ "$?" -eq 1 ]; fi
 netstat -an -f inet > before.txt
 awk '$4 ~ /[.:](1808[4567]|18120)$/ && $NF == "LISTEN" {found=1} END {exit found}' before.txt
 [ ! -e control.sock ]
+[ ! -e matched.pid ]
 [ ! -e /etc/ssl/private/aegvium-lab.key ]
 [ ! -e /etc/ssl/aegvium-lab.crt ]
 owned_pid=''
@@ -32,14 +33,26 @@ cleanup() {
     if pgrep -x relayd >/dev/null; then exit 1; else [ "$?" -eq 1 ]; fi
     netstat -an -f inet > after.txt
     awk '$4 ~ /[.:](1808[4567]|18120)$/ && $NF == "LISTEN" {found=1} END {exit found}' after.txt || exit 1
-    rm -f control.sock
-    [ ! -e control.sock ] || exit 1
+    rm -f control.sock matched.pid
+    [ ! -e control.sock ] && [ ! -e matched.pid ] || exit 1
     printf 'LAB\tcleanup\tverified\nLAB\ttls-cleanup\tverified\n'
     printf 'LAB\tdaemon-log\t%s\n' "$(sha256 -q daemon.log)"
     exit "$prior"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
+matched_arm() {
+    [ "$(sha256 -q /var/aegvium-connector/compare.test)" = "$MATCHED_BINARY" ]
+    AEGVIUM_MATCH_ARM=$1
+    export AEGVIUM_MATCH_ARM
+    # shellcheck disable=SC2016
+    su -m nobody -c 'set -eu; [ "$(id -u)" -eq 32767 ]; printf "LAB\tuid-%s\t%s\n" "$AEGVIUM_MATCH_ARM" "$(id -u)"; export AEGVIUM_CONNECTOR_REPEAT=owned-guest; exec /var/aegvium-connector/compare.test -test.v -test.timeout=120s -test.run="^TestMatchedResources$"'
+    [ "$(sha256 -q /var/aegvium-connector/compare.test)" = "$MATCHED_BINARY" ]
+}
+if [ -n "${MATCHED_BINARY:-}" ]; then
+    printf 'LAB\tconnector\t%s\n' "$MATCHED_BINARY"
+    matched_arm caddy
+fi
 owned_tls=1
 umask 077
 cat > tls.cnf <<'TLS_CONFIG'
@@ -67,6 +80,13 @@ printf 'LAB\tprogram\t%s\n' "$(sha256 -q /var/aegvium-lab-proxy)"
 printf 'LAB\tchecker\t%s\n' "$(sha256 -q /var/aegvium-lab-readycheck)"
 printf 'LAB\tprofile\t%s\n' "$(sha256 -q profile.conf)"
 printf 'LAB\trelayd\t%s\n' "$(sha256 -q /usr/sbin/relayd)"
-# shellcheck disable=SC2016
-su -m nobody -c 'set -eu; [ "$(id -u)" -eq 32767 ]; printf "LAB\tuid\t%s\n" "$(id -u)"; cd /var/aegvium-lab; export AEGVIUM_LAB_PATH=owned-guest; exec ./engine.test -test.v -test.timeout=120s -test.run="^TestLabCompanionPath$"'
+if [ -n "${MATCHED_BINARY:-}" ]; then
+    printf '%s\n' "$owned_pid" > matched.pid
+    chmod 644 matched.pid
+    matched_arm companion
+    [ "$(sha256 -q /var/aegvium-lab-proxy)" = 'PROGRAM_SHA256' ]
+else
+    # shellcheck disable=SC2016
+    su -m nobody -c 'set -eu; [ "$(id -u)" -eq 32767 ]; printf "LAB\tuid\t%s\n" "$(id -u)"; cd /var/aegvium-lab; export AEGVIUM_LAB_PATH=owned-guest; exec ./engine.test -test.v -test.timeout=120s -test.run="^TestLabCompanionPath$"'
+fi
 alive
