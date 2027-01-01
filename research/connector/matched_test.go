@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,13 +42,13 @@ type matchedRow struct {
 	Reload      int64   `json:"reload_us"`
 }
 
-// Only retain totals for the serving child and stable relayd workers.
-func matchedUsage(data string, child, relay int) ([]int, int, int64, error) {
-	type proc struct {
-		parent, rss int
-		cpu, comm   string
-	}
-	all := map[int]proc{}
+type matchedProcess struct {
+	parent, rss int
+	cpu, comm   string
+}
+
+func matchedProcesses(data string) map[int]matchedProcess {
+	all := map[int]matchedProcess{}
 	for _, line := range strings.Split(data, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 5 {
@@ -62,8 +63,14 @@ func matchedUsage(data string, child, relay int) ([]int, int, int64, error) {
 		if e1 != nil || e2 != nil {
 			continue
 		}
-		all[id] = proc{parent, rss, f[3], filepath.Base(f[4])}
+		all[id] = matchedProcess{parent, rss, f[3], filepath.Base(f[4])}
 	}
+	return all
+}
+
+// Only retain totals for the serving child and stable relayd workers.
+func matchedUsage(data string, child, relay int) ([]int, int, int64, error) {
+	all := matchedProcesses(data)
 	ids := []int{child}
 	if relay > 0 {
 		if all[relay].comm != "relayd" || relay == child {
@@ -104,6 +111,103 @@ func matchedUsage(data string, child, relay int) ([]int, int, int64, error) {
 		rss += p.rss
 	}
 	return ids, rss, cpu, nil
+}
+
+// Keep IDs local. A second observation can help diagnose a failure but cannot clear it.
+func membershipChange(before, after []int, relay int, sample string, follow func() (string, error)) string {
+	if before == nil || slices.Equal(before, after) {
+		return ""
+	}
+	added := make(map[int]bool)
+	for _, id := range after {
+		if !slices.Contains(before, id) {
+			added[id] = true
+		}
+	}
+	current := matchedProcesses(sample)
+	var removed, missing, renamed, detached int
+	for _, id := range before {
+		if slices.Contains(after, id) {
+			continue
+		}
+		removed++
+		p, ok := current[id]
+		switch {
+		case !ok:
+			missing++
+		case p.comm != "relayd":
+			renamed++
+		default:
+			detached++
+		}
+	}
+	direct := 0
+	for id, p := range current {
+		if added[id] && p.parent == relay {
+			direct++
+		}
+	}
+	summary := fmt.Sprintf("before=%d after=%d added=%d removed=%d direct_added=%d", len(before), len(after), len(added), removed, direct)
+	summary += fmt.Sprintf(" missing=%d changed_command=%d outside_tree=%d", missing, renamed, detached)
+	later, err := follow()
+	if err != nil {
+		return summary + " follow=unavailable"
+	}
+	current = matchedProcesses(later)
+	if _, ok := current[relay]; !ok {
+		return summary + " follow=unavailable"
+	}
+	var same, checker, other, absent int
+	for id := range added {
+		p, ok := current[id]
+		switch {
+		case !ok:
+			absent++
+		case p.comm == "relayd":
+			same++
+		case p.comm == "aegvium-lab-readycheck":
+			checker++
+		default:
+			other++
+		}
+	}
+	return fmt.Sprintf("%s follow=observed relay=%d checker=%d other=%d absent=%d", summary, same, checker, other, absent)
+}
+
+func TestMatchedMembership(t *testing.T) {
+	const base = "20 1 100 0:00.10 relayd\n21 20 100 0:00.10 relayd\n"
+	const extra = "98274 20 100 0:00.10 relayd\n"
+	before := []int{10, 20, 21}
+	if membershipChange(before, slices.Clone(before), 20, base, nil) != "" || membershipChange(nil, before, 20, base, nil) != "" {
+		t.Fatal("stable membership")
+	}
+	for _, tc := range []struct {
+		name                    string
+		after                   []int
+		follow, counts, outcome string
+	}{
+		{"checker", []int{10, 20, 21, 98274}, base + strings.Replace(extra, "relayd", "aegvium-lab-readycheck", 1), "added=1 removed=0 direct_added=1", "checker=1"},
+		{"gone", []int{10, 20, 21, 98274}, base, "added=1 removed=0 direct_added=1", "absent=1"},
+		{"replaced", []int{10, 20, 98274}, base + extra, "added=1 removed=1 direct_added=1", "relay=1"},
+		{"lost", []int{10, 20}, base, "added=0 removed=1 direct_added=0", "outside_tree=1"},
+		{"unavailable", []int{10, 20, 98274}, "", "added=1 removed=1 direct_added=1", "follow=unavailable"},
+	} {
+		calls := 0
+		sample := base + extra
+		if !slices.Contains(tc.after, 21) {
+			sample = strings.Replace(sample, "21 20", "21 1", 1)
+		}
+		got := membershipChange(before, tc.after, 20, sample, func() (string, error) {
+			calls++
+			if tc.follow == "" {
+				return "", errors.New("private failure")
+			}
+			return tc.follow, nil
+		})
+		if calls != 1 || !strings.Contains(got, tc.counts) || !strings.Contains(got, tc.outcome) || strings.Contains(got, "98274") || strings.Contains(got, "private") {
+			t.Fatal(tc.name, got)
+		}
+	}
 }
 
 func TestMatchedUsage(t *testing.T) {
@@ -424,7 +528,7 @@ func TestMatchedResources(t *testing.T) {
 	if effects.Load() != 0 {
 		t.Fatal("unexpected readiness effect")
 	}
-	var sampleIDs string
+	var sampleIDs []int
 	var row matchedRow
 	begin := func(phase string) {
 		row = matchedRow{Arm: arm, Phase: phase, Effects: -int(effects.Load()), Connections: -int(connections.Load())}
@@ -452,10 +556,16 @@ func TestMatchedResources(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if sampleIDs != "" && sampleIDs != fmt.Sprint(ids) {
+			if change := membershipChange(sampleIDs, ids, relay, string(data), func() (string, error) {
+				follow, cancel := context.WithTimeout(ctx, time.Second)
+				defer cancel()
+				snapshot, err := exec.CommandContext(follow, "/bin/ps", "-A", "-o", "pid,ppid,rss,time,comm").Output()
+				return string(snapshot), err
+			}); change != "" {
+				fmt.Printf("MATCHED-CHANGE arm=%s phase=%s %s\n", arm, row.Phase, change)
 				t.Fatal("serving processes changed")
 			}
-			sampleIDs = fmt.Sprint(ids)
+			sampleIDs = ids
 			row.Processes, row.RSS, row.CPU = len(ids), rss, cpu
 			raw, err := json.Marshal(row)
 			if err != nil {

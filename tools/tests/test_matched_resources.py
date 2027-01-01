@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: BSD-3-Clause
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import Mock
 
 spec = importlib.util.spec_from_file_location("matched", Path(__file__).resolve().parents[1] / "matched-resources.py")
 M = importlib.util.module_from_spec(spec)
@@ -53,8 +56,23 @@ class MatchedTests(unittest.TestCase):
             lines.extend(['MATCHED-CLEAN '+arm,'--- PASS: TestMatchedResources (1.00s)','PASS'])
         text = '\n'.join(lines)
         self.assertTrue(M.admit(text,hashes)['admitted'])
-        for bad in (text.replace('32767','0'), text.replace('MATCHED-CLEAN caddy',''),
+        for bad in (text+'\nMATCHED-CHANGE arm=companion', text.replace('32767','0'), text.replace('MATCHED-CLEAN caddy',''),
                     text.replace('b'*64,'e'*64,1), text+'\nPASS', text+'\n--- SKIP: other',
                     text.replace('{"arm"', '{"effects":1,"arm"',1), text+'\n'+lines[0]):
             with self.assertRaises(ValueError):
                 M.admit(bad,hashes)
+
+    def test_failed_sample_preserves_only_status_and_digest(self):
+        hashes = {k:'b'*64 for k in ('program','checker','relayd','engine','profile')}
+        data = b'MATCHED-CHANGE arm=companion phase=rejected before=6 after=7\nprivate detail\n'
+        guest = Mock()
+        def call(command, **kwargs):
+            kwargs['output'].write(data)
+            return Mock(returncode=1)
+        guest.call.side_effect = call
+        with tempfile.TemporaryDirectory() as root:
+            result = M.guest_run(guest, Path(root), {'receipts':hashes}, 'c'*64)
+            self.assertEqual(result, dict(admitted=False, supervisor_exit=1, membership_change=True,
+                                          log_sha256=hashlib.sha256(data).hexdigest()))
+            self.assertEqual((Path(root)/'matched-resources.log').read_bytes(), data)
+        guest.call.assert_called_once()

@@ -55,6 +55,8 @@ def unique(pairs):
 def admit(text, identities):
     rows, receipts, cleaned = [], {}, []
     for line in text.splitlines():
+        if line.startswith('MATCHED-CHANGE'):
+            raise ValueError('serving process change')
         if line.startswith('MATCHED '):
             rows.append(json.loads(line[8:], object_pairs_hook=unique))
         elif line.startswith('MATCHED-CLEAN '):
@@ -90,6 +92,13 @@ def guest_run(guest, work, controls, binary):
     log = work/'matched-resources.log'
     with log.open('wb') as output:
         reply = guest.call('sh -s', data=script, seconds=300, output=output)
+    data = log.read_bytes()
+    result = dict(admitted=False, supervisor_exit=reply.returncode,
+                  log_sha256=hashlib.sha256(data).hexdigest())
     if reply.returncode:
-        raise RuntimeError('matched study failed; partial log retained')
-    return {**admit(log.read_text(), identities), 'log_sha256':hashlib.sha256(log.read_bytes()).hexdigest()}
+        # The caller records this failure before stopping the profile.
+        result['membership_change'] = any(line.startswith(b'MATCHED-CHANGE ')
+                                          for line in data.splitlines())
+        return result
+    result.update(admit(data.decode(), identities))
+    return result

@@ -59,3 +59,25 @@ Report the steady CPU delta relative to warmup and sampled RSS in KiB.
 Configuration size is the active serialized JSON length only. Exclude the
 relayd profile, certificates, logs, cache and driver from that size. Neither
 arm measures peak temporary storage or complete appliance cost.
+
+## MR-05. Serving process diagnostics for #15
+
+The first #169 companion run passed warm and steady samples with six
+processes, then failed membership equality at rejected reload. The previous
+trace has no identifiers or changed sample. A fork before checker exec could
+appear as an extra relayd descendant. Worker turnover and incomplete process
+observations remain possible. None is established by a count alone.
+
+Keep the same ps fields, descendant selection, sampling times and exact sorted
+PID comparison. A change, including replacement at equal count, is terminal.
+Only after failure, compare one more bounded observation for diagnosis.
+Report arm, phase, counts before and after, additions, removals, direct relay
+children added, whether removed IDs disappeared, changed command or left
+the tree, and how many additions still appear as relayd, a checker
+or another command, or no longer appear. An unavailable observation cannot
+clear failure. No PID, process listing or command line leaves the guest.
+
+Exercise additions, removals, equal-size replacement, changed command,
+unavailable follow-up and unchanged membership. Reject diagnostic records
+in successful traces. Keep the failed log hash and exit status in the run
+report. No retry, worker exclusions or changes to the protocol gates.
