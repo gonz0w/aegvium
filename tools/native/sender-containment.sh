@@ -90,7 +90,8 @@ preflight)
     printf 'SENDER-PREFLIGHT\trestore\t%s\n' "$(sha256 -q restore.pf)"
     exit 0
     ;;
-run) ;;
+run) phases='baseline protected rollback reprotected' ;;
+protocol) phases=protected ;;
 *) exit 2 ;;
 esac
 trap - EXIT
@@ -152,7 +153,20 @@ trap 'exit 1' INT TERM
 printf 'SENDER\tengine\tENGINE_SHA256\nSENDER\tprogram\tPROGRAM_SHA256\nSENDER\tchecker\tCHECKER_SHA256\nSENDER\tprofile\tPROFILE_SHA256\n'
 printf 'SENDER\topen\tOPEN_SHA256\nSENDER\tprotected\tPROTECTED_SHA256\nSENDER\trelay-uid\tRELAY_UID\nSENDER\tuid\t32767\n'
 printf 'SENDER\trelayd\t%s\n' "$(sha256 -q /usr/sbin/relayd)"
-for phase in baseline protected rollback reprotected; do
+protocol_arm() {
+    [ "$(sha256 -q /var/aegvium-connector/compare.test)" = 'CONNECTOR_SHA256' ]
+    AEGVIUM_PROTOCOL_ARM=$1
+    export AEGVIUM_PROTOCOL_ARM
+    # shellcheck disable=SC2016
+    su -m nobody -c 'set -eu; [ "$(id -u)" -eq 32767 ]; cd /var/aegvium-connector; export AEGVIUM_CONNECTOR_REPEAT=owned-guest; exec ./compare.test -test.v -test.timeout=90s -test.run="^TestProtocolComparison$"'
+    [ "$(sha256 -q /var/aegvium-connector/compare.test)" = 'CONNECTOR_SHA256' ]
+}
+if [ "$AEGVIUM_SENDER_STAGE" = protocol ]; then
+    stop_relay
+    printf 'SENDER\tconnector\tCONNECTOR_SHA256\n'
+    protocol_arm caddy
+fi
+for phase in $phases; do
     case $phase in baseline|rollback) policy=open ;; *) policy=protected ;; esac
     stop_relay
     kill_owned_states
@@ -165,7 +179,7 @@ for phase in baseline protected rollback reprotected; do
     /sbin/pfctl -s info > "$phase.status"
     if grep -q '^Status: Disabled' "$phase.status"; then /sbin/pfctl -e; fi
     /sbin/pfctl -s info | grep -q '^Status: Enabled'
-    if [ "$phase" = protected ]; then
+    if [ "$phase" = protected ] && [ "$AEGVIUM_SENDER_STAGE" = run ]; then
         printf 'not-a-pf-rule\n' > invalid.pf
         if /sbin/pfctl -f invalid.pf > invalid.log 2>&1; then exit 1; else [ "$?" -eq 1 ]; fi
         /sbin/pfctl -sr > after-invalid.rules
@@ -175,14 +189,18 @@ for phase in baseline protected rollback reprotected; do
     fi
     /sbin/pfctl -z
     printf 'SENDER-PHASE\t%s\t%s\t%s\t%s\n' "$phase" "$policy" "$(sha256 -q "$policy.pf")" "$(sha256 -q "$phase.loaded")"
-    if [ "$phase" = protected ]; then
+    if [ "$phase" = protected ] && [ "$AEGVIUM_SENDER_STAGE" = run ]; then
         printf 'SENDER-INVALID\tprotected\t%s\t%s\n' "$(sha256 -q after-invalid.rules)" "$(sha256 -q invalid.log)"
     fi
     /usr/sbin/relayd -d -f profile.conf > "$phase.daemon-log" 2>&1 &
     owned_pid=$!
-    # The fixed phase name is the only varying argument; no unprivileged PF control.
-    # shellcheck disable=SC2016
-    su -m nobody -c "set -eu; [ \"\$(id -u)\" -eq 32767 ]; cd /var/aegvium-lab; export AEGVIUM_LAB_SENDER=owned-guest AEGVIUM_SENDER_PHASE=$phase; exec ./engine.test -test.v -test.timeout=60s -test.run='^TestLabSenderContainment\$'"
+    if [ "$AEGVIUM_SENDER_STAGE" = protocol ]; then
+        protocol_arm companion
+    else
+        # The fixed phase name is the only varying argument; no unprivileged PF control.
+        # shellcheck disable=SC2016
+        su -m nobody -c "set -eu; [ \"\$(id -u)\" -eq 32767 ]; cd /var/aegvium-lab; export AEGVIUM_LAB_SENDER=owned-guest AEGVIUM_SENDER_PHASE=$phase; exec ./engine.test -test.v -test.timeout=60s -test.run='^TestLabSenderContainment\$'"
+    fi
     alive
     /sbin/pfctl -s labels > "$phase.counters"
     awk -v phase="$phase" '$1 ~ /^aegvium-sender-(open|allow|deny)$/ {printf "SENDER-COUNTER\t%s", phase; for (i=1;i<=NF;i++) printf "\t%s", $i; printf "\n"}' "$phase.counters"

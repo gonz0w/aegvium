@@ -44,6 +44,7 @@ REQUEST_WIRE = load('request-wire')
 CONNECTOR = load('connector-comparison')
 CONFIGURED = load('configured-caddy')
 MATCHED = load('matched-resources')
+PROTOCOL = load('protocol-comparison')
 PINS = json.loads((ROOT / 'research/native/image-pin.json').read_text())
 
 SSH_HARDEN = b'''set -eu
@@ -800,6 +801,7 @@ def run():
     parser.add_argument('--request-wire', action='store_true')
     parser.add_argument('--connector-comparison', action='store_true')
     parser.add_argument('--matched-resources', action='store_true')
+    parser.add_argument('--protocol-comparison', action='store_true')
     parser.add_argument('--configured-caddy', action='store_true')
     parser.add_argument('--connector-source-build', action='store_true')
     parser.add_argument('--relayd-body', action='store_true')
@@ -817,6 +819,8 @@ def run():
     component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
     stock_connector = args.official_baseline and args.connector_source_build and args.connector_comparison
     stock_caddy = stock_connector and args.configured_caddy and args.lab_proxy
+    if args.protocol_comparison and not args.matched_resources:
+        parser.error('protocol comparison requires the complete matched profile')
     if args.matched_resources and not stock_caddy:
         parser.error('matched resources require the complete stock configured profile')
     stock_engine = args.official_baseline and args.source_build
@@ -825,7 +829,7 @@ def run():
         if sum(bool(value) for value in vars(args).values()) != (3 if stock_companion else 2):
             parser.error('stock engine build excludes all other studies')
     elif stock_connector:
-        if sum(bool(value) for value in vars(args).values()) != (5 if stock_caddy else 3) + int(args.matched_resources):
+        if sum(bool(value) for value in vars(args).values()) != (5 if stock_caddy else 3) + int(args.matched_resources) + int(args.protocol_comparison):
             parser.error('select the stock connector alone or with both lab-proxy and configured-caddy')
     elif args.official_baseline and not component_mode:
         parser.error('official baseline requires one supported stock profile')
@@ -902,6 +906,8 @@ def run():
         report['profile']['connector_build_deadline_seconds'] = 3000
     if stock_caddy:
         report['scope'] = 'stock-matched-resources' if args.matched_resources else 'stock-configured-caddy'
+        if args.protocol_comparison:
+            report['scope'] = 'stock-protocol-comparison'
         report['stock_caddy'] = {
             'host_cross_connector_sha256': digest(ROOT / '.tools/research/connector-openbsd-amd64.test'),
             'host_cross_program_sha256': digest(ROOT / '.tools/research/labproxy-openbsd-amd64')}
@@ -1119,6 +1125,15 @@ def run():
                 report['matched_resources'] = result
                 if not result['admitted']:
                     raise ValueError('matched comparison not admitted')
+        if args.protocol_comparison:
+            with progress.stage('protocol_comparison'):
+                prepared = SENDER.prepare_guest(guest, work)
+                report['protocol_preparation'] = prepared
+                result = PROTOCOL.guest_run(guest, work, report['lab_proxy'], configured['receipts']['binary'],
+                                            prepared, SENDER)
+                report['protocol_comparison'] = result
+                if not result['admitted']:
+                    raise ValueError('protocol comparison not admitted')
         with progress.stage('subset_gate'):
             if stock_case == 'test':
                 stock_abort(report, 'test')
