@@ -62,3 +62,14 @@ remain open; affected security/traffic/advisory validation stays paused.
 
 - Review CrowdSec native package parser remediation and privacy fit
 - Research response inspection streaming upgrades and HTTP versions
+
+## Suite service reuse
+
+At milestone entry, check existing Suite services and planned capabilities before
+building a parallel implementation. Prefer qualified reuse. Record any gap, local
+fallback and recovery test in the owning issue. Preserve standalone operation and
+all native gates.
+
+- [#19](https://github.com/gonz0w/aegvium/issues/19) Reuse Vectivium for frontend TLS and routing. Keep mandatory inspection and forwarding decisions here. Test inspector loss and origin isolation without a bypass. This grants no AWS WAF equivalence.
+- [#21](https://github.com/gonz0w/aegvium/issues/21) Distinguish authenticated Vectivium peers from application principals. Require the application to verify individual authority through any future gateway. Refuse untrusted identity headers.
+- [#41](https://github.com/gonz0w/aegvium/issues/41) Compare the bounded H1 profile with Codevium binary uploads. Require separate admission for larger bodies, streaming or delegation. Verify content identity, errors and revocation before expanding the route.
