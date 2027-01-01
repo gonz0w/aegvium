@@ -25,7 +25,34 @@ def admit_load(row):
     return row
 
 TRACE_CLASSES={'none','body-limit','cancelled','deadline','refused','reset','broken-pipe','unreachable','unexpected-eof','eof','closed','tls-certificate','tls-protocol','dns','timeout','other'}
-TRACE_KEYS={'id','case','start_ms','duration_ms','status','stage','class','health_samples','health_age_ms'}
+TRACE_KEYS={'milestones','id','case','start_ms','duration_ms','status','stage','class','health_samples','health_age_ms'}
+
+
+MILESTONES = ('connected_ms', 'tls_start_ms', 'tls_ok_ms', 'acquired_ms',
+              'wrote_ms', 'first_byte_ms')
+
+
+def unique_trace_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError('duplicate transport field')
+    return fields
+
+
+def validate_milestones(row):
+    values = row['milestones']
+    if (type(values) is not dict or set(values) != set(MILESTONES)
+            or any(type(v) is not int or not -1 <= v <= row['duration_ms'] for v in values.values())):
+        raise ValueError('invalid transport milestones')
+    # This fixture uses fresh HTTPS connections to a numeric loopback address.
+    # A response can arrive while the write callback is still pending.
+    connected, start, secure, acquired, wrote, first = (values[k] for k in MILESTONES)
+    for prior, event in ((connected, start), (start, secure), (secure, acquired),
+                         (acquired, wrote), (acquired, first)):
+        if event >= 0 and not 0 <= prior <= event:
+            raise ValueError('transport milestone order')
+    if row['status'] and first < 0:
+        raise ValueError('missing first response byte')
 
 
 def transport_diagnostics(text, complete=False):
@@ -33,7 +60,7 @@ def transport_diagnostics(text, complete=False):
     rows=[]
     for line in text.splitlines():
         if 'LAB-TRANSPORT {' not in line:continue
-        row=json.loads(line.split('LAB-TRANSPORT ',1)[1])
+        row=json.loads(line.split('LAB-TRANSPORT ',1)[1], object_pairs_hook=unique_trace_fields)
         if not isinstance(row,dict) or set(row)!=TRACE_KEYS:raise ValueError('transport diagnostic schema drift')
         integers=('id','start_ms','duration_ms','status','health_samples','health_age_ms')
         if any(type(row[k])is not int for k in integers) or any(not isinstance(row[k],str) for k in ('case','stage','class')):raise ValueError('transport diagnostic type drift')
@@ -42,6 +69,7 @@ def transport_diagnostics(text, complete=False):
         if row['stage']=='roundtrip':
             if row['status']!=0 or row['class']=='none':raise ValueError('transport failure disguised')
         elif not 100<=row['status']<=599 or (row['stage']=='complete')!=(row['class']=='none'):raise ValueError('transport completion inconsistent')
+        validate_milestones(row)
         if row['health_samples']==0:
             if row['health_age_ms']!=-1:raise ValueError('unsampled health given age')
         elif not 0<=row['health_age_ms']<=row['start_ms']+row['duration_ms']+1:raise ValueError('transport health age invalid')

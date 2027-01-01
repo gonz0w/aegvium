@@ -65,3 +65,28 @@ The three previously failing reload cases met their response and backend
 effect expectations. Source, base, application, listener, TLS and VM
 teardown checks passed. The [original failure](../../../research/native/request-wire-native-failure.json)
 remains unexplained. This run did not include the later 52-row wire study.
+
+## Passive companion EOF diagnostics for #15
+
+SL-04. Run 4f8365df on the second #169 candidate recorded four round-trip
+EOFs without a response or backend effect. The calls began 1,912–2,306 ms
+after the trace origin and ended by 2,385 ms. The reload observer had not
+started. The request trace alone cannot identify the closing endpoint.
+
+Extend the test client's existing per-call record with elapsed milliseconds
+from request start to the first successful TCP connect, TLS start, successful
+TLS completion, connection acquisition, successful request write and first
+response byte. Record -1 for a milestone unobserved at completion. Freeze
+the snapshot when the call finishes. Concurrent callbacks may arrive late,
+and response reading may overlap writing. A local write does not establish
+upstream receipt. Never retain addresses, certificate data, request bytes,
+raw errors or a process inventory.
+
+SL-05. Keep the same HTTP client, timeouts, call sequence, health observer,
+failure classification and all response, effect and teardown gates. No extra
+probe, retry or parser study. Check callback ordering where guaranteed,
+bounds, redaction, late callbacks and incomplete failure receipts. Reject
+missing or inconsistent milestone fields on new runs. Keep the original
+receipts under their original schema. Rollback removes the test hooks and
+corresponding receipt fields and tests together. No application binary source
+or runtime policy changes.

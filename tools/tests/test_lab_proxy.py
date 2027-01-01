@@ -29,6 +29,8 @@ class LabProxyTests(unittest.TestCase):
             traces.append({'id':len(traces)+1,'case':row['case'],'start_ms':1,'duration_ms':1,'status':row['status'],'stage':'roundtrip' if row['status']==0 else 'complete','class':'eof' if row['status']==0 else 'none','health_samples':1,'health_age_ms':0})
         for name,status in [('readiness',421)]+[('load',200)]*7+[('load',403)]*2+[('load',503)]:
             traces.append({'id':len(traces)+1,'case':name,'start_ms':1,'duration_ms':1,'status':status,'stage':'complete','class':'none','health_samples':0,'health_age_ms':-1})
+        for trace in traces:
+            trace['milestones'] = dict.fromkeys(LAB.MILESTONES, 0 if trace['status'] else -1)
         diagnostics=['LAB-TRANSPORT '+json.dumps(r) for r in traces]+['LAB-TRANSPORT-FINAL calls='+str(len(traces))+' raw_errors=false']
         return '\n'.join(diagnostics+['LAB-CONFIG '+json.dumps({'checked':True,'invalid_rejected':7,'listeners_absent':True,'config_sha256':'1'*64,'ca_sha256':'2'*64})]+['LAB-RELOAD '+json.dumps({'accepted':2,'rejected':3,'health_samples':10,'health_connection_preserved':True,'same_process':True,'restored_config_sha256':'1'*64,'replacement_config_sha256':'3'*64})]+['LAB-PATH '+json.dumps(r) for r in rows]+['--- PASS: TestLabCompanionPath/'+r['case']+' (0.01s)' for r in rows]+['LAB-LOAD '+json.dumps(row) for row in self.loads()]+['--- PASS: TestLabCompanionPath/'+row['phase']+' (0.01s)' for row in self.loads()]+['LAB-FINAL companion-stopped backend-stopped listeners-absent']+['LAB\t'+k+'\t'+v for k,v in receipts.items()]+['PASS',''])
     def test_exact_composition(self):self.assertEqual(LAB.admit(self.log(self.rows()),self.hashes)['case_count'],len(LAB.EXPECTED))

@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"regexp"
 	"strings"
@@ -27,22 +28,59 @@ type labTransportTrace struct {
 	next   atomic.Int64
 }
 type labTransportCall struct {
-	owner   *labTransportTrace
-	id      int64
-	name    string
-	started time.Time
-	done    atomic.Bool
+	owner      *labTransportTrace
+	id         int64
+	name       string
+	started    time.Time
+	mu         sync.Mutex
+	done       bool
+	milestones labMilestones
 }
 type labTransportRow struct {
-	ID            int64  `json:"id"`
-	Case          string `json:"case"`
-	StartMS       int64  `json:"start_ms"`
-	DurationMS    int64  `json:"duration_ms"`
-	Status        int    `json:"status"`
-	Stage         string `json:"stage"`
-	Class         string `json:"class"`
-	HealthSamples int32  `json:"health_samples"`
-	HealthAgeMS   int64  `json:"health_age_ms"`
+	Milestones    labMilestones `json:"milestones"`
+	ID            int64         `json:"id"`
+	Case          string        `json:"case"`
+	StartMS       int64         `json:"start_ms"`
+	DurationMS    int64         `json:"duration_ms"`
+	Status        int           `json:"status"`
+	Stage         string        `json:"stage"`
+	Class         string        `json:"class"`
+	HealthSamples int32         `json:"health_samples"`
+	HealthAgeMS   int64         `json:"health_age_ms"`
+}
+
+// Record successful milestones only. A callback can race with completion or
+// arrive after the transport has returned. Never retain its arguments.
+type labMilestones struct {
+	Connected int64 `json:"connected_ms"`
+	TLSStart  int64 `json:"tls_start_ms"`
+	TLSOK     int64 `json:"tls_ok_ms"`
+	Acquired  int64 `json:"acquired_ms"`
+	Wrote     int64 `json:"wrote_ms"`
+	FirstByte int64 `json:"first_byte_ms"`
+}
+
+func (call *labTransportCall) traced(r *http.Request) *http.Request {
+	mark := func(field *int64, err error) {
+		if err != nil {
+			return
+		}
+		call.mu.Lock()
+		defer call.mu.Unlock()
+		if !call.done && *field < 0 {
+			*field = time.Since(call.started).Milliseconds()
+		}
+	}
+	m := &call.milestones
+	hooks := &httptrace.ClientTrace{
+		ConnectDone:          func(_, _ string, err error) { mark(&m.Connected, err) },
+		TLSHandshakeStart:    func() { mark(&m.TLSStart, nil) },
+		TLSHandshakeDone:     func(_ tls.ConnectionState, err error) { mark(&m.TLSOK, err) },
+		GotConn:              func(_ httptrace.GotConnInfo) { mark(&m.Acquired, nil) },
+		WroteRequest:         func(info httptrace.WroteRequestInfo) { mark(&m.Wrote, info.Err) },
+		GotFirstResponseByte: func() { mark(&m.FirstByte, nil) },
+	}
+	return r.WithContext(httptrace.WithClientTrace(r.Context(), hooks))
 }
 
 var labTraceLabel = regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`)
@@ -122,19 +160,22 @@ func (o *labTransportTrace) begin(name string) (*labTransportCall, error) {
 	if !labTraceLabel.MatchString(name) {
 		return nil, errors.New("fixture diagnostic label invalid")
 	}
-	return &labTransportCall{owner: o, id: o.next.Add(1), name: name, started: time.Now()}, nil
+	return &labTransportCall{owner: o, id: o.next.Add(1), name: name, started: time.Now(), milestones: labMilestones{Connected: -1, TLSStart: -1, TLSOK: -1, Acquired: -1, Wrote: -1, FirstByte: -1}}, nil
 }
 func (call *labTransportCall) finish(stage string, status int, err error, samples int32, lastMS int64) (labTransportRow, error) {
 	class := labTransportClass(err)
+	call.mu.Lock()
+	defer call.mu.Unlock()
 	finished := time.Now()
 	endMS := finished.Sub(call.owner.origin).Milliseconds()
 	if (stage != "roundtrip" && stage != "body" && stage != "complete") || (stage == "roundtrip" && (status != 0 || err == nil)) || (stage == "complete" && err != nil) || (stage == "body" && err == nil) || (stage != "roundtrip" && (status < 100 || status > 599)) || samples < 0 || (samples > 0 && (lastMS < 0 || lastMS > endMS)) {
 		return labTransportRow{}, errors.New("fixture diagnostic completion invalid")
 	}
-	if !call.done.CompareAndSwap(false, true) {
+	if call.done {
 		return labTransportRow{}, errors.New("fixture diagnostic repeated")
 	}
-	row := labTransportRow{ID: call.id, Case: call.name, StartMS: call.started.Sub(call.owner.origin).Milliseconds(), DurationMS: finished.Sub(call.started).Milliseconds(), Status: status, Stage: stage, Class: class, HealthSamples: samples, HealthAgeMS: -1}
+	call.done = true
+	row := labTransportRow{Milestones: call.milestones, ID: call.id, Case: call.name, StartMS: call.started.Sub(call.owner.origin).Milliseconds(), DurationMS: finished.Sub(call.started).Milliseconds(), Status: status, Stage: stage, Class: class, HealthSamples: samples, HealthAgeMS: -1}
 	if samples > 0 {
 		row.HealthAgeMS = endMS - lastMS
 	}
@@ -260,5 +301,72 @@ func TestLabTransportTraceFakeClient(t *testing.T) {
 	raw, _ := json.Marshal(row)
 	if strings.Contains(string(raw), "fixture.invalid") || strings.Contains(string(raw), "benign/") {
 		t.Fatal("request data leaked")
+	}
+}
+
+func TestLabTransportMilestones(t *testing.T) {
+	for _, stage := range []string{"connect", "handshake", "write", "headers", "complete"} {
+		t.Run(stage, func(t *testing.T) {
+			call, _ := newLabTransportTrace().begin("get")
+			r, _ := http.NewRequest("GET", "https://fixture.invalid/", nil)
+			h := httptrace.ContextClientTrace(call.traced(r).Context())
+			sentinel := errors.New("private marker")
+			h.ConnectDone("tcp", "fixture.invalid", sentinel)
+			if stage != "connect" {
+				h.ConnectDone("tcp", "fixture.invalid", nil)
+				h.TLSHandshakeStart()
+				if stage == "handshake" {
+					h.TLSHandshakeDone(tls.ConnectionState{}, sentinel)
+				} else {
+					h.TLSHandshakeDone(tls.ConnectionState{}, nil)
+					h.GotConn(httptrace.GotConnInfo{})
+					if stage == "write" {
+						h.WroteRequest(httptrace.WroteRequestInfo{Err: sentinel})
+					} else {
+						h.WroteRequest(httptrace.WroteRequestInfo{})
+					}
+				}
+			}
+			var row labTransportRow
+			var err error
+			if stage == "complete" {
+				h.GotFirstResponseByte()
+				row, err = call.finish("complete", 200, nil, 0, 0)
+			} else {
+				row, err = call.finish("roundtrip", 0, io.EOF, 0, 0)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.GotFirstResponseByte()
+			h.WroteRequest(httptrace.WroteRequestInfo{})
+			m := row.Milestones
+			tlsOK := stage != "connect" && stage != "handshake"
+			if m != call.milestones || (m.Connected >= 0) != (stage != "connect") || (m.TLSStart >= 0) != (stage != "connect") ||
+				(m.TLSOK >= 0) != tlsOK || (m.Acquired >= 0) != tlsOK || (m.Wrote >= 0) != (stage == "headers" || stage == "complete") ||
+				(m.FirstByte >= 0) != (stage == "complete") {
+				t.Fatal("incorrect transport milestones")
+			}
+			data, _ := json.Marshal(row)
+			if strings.Contains(string(data), "private") || strings.Contains(string(data), "fixture.invalid") {
+				t.Fatal("private trace data")
+			}
+		})
+	}
+}
+
+func TestLabTransportLateCallbackRace(t *testing.T) {
+	call, _ := newLabTransportTrace().begin("get")
+	r, _ := http.NewRequest("GET", "https://fixture.invalid/", nil)
+	h := httptrace.ContextClientTrace(call.traced(r).Context())
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); h.ConnectDone("tcp", "", nil) }()
+	}
+	row, err := call.finish("roundtrip", 0, io.EOF, 0, 0)
+	wg.Wait()
+	if err != nil || row.Milestones != call.milestones {
+		t.Fatal("late callback changed frozen snapshot")
 	}
 }

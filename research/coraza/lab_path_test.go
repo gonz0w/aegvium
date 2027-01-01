@@ -313,7 +313,7 @@ func TestLabCompanionPath(t *testing.T) {
 		for k, v := range extra {
 			r.Header[k] = v
 		}
-		response, e := c.Do(r)
+		response, e := c.Do(call.traced(r))
 		if e != nil {
 			finish("roundtrip", 0, e)
 			return 0, true
