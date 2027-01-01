@@ -169,7 +169,7 @@
   },
   {
     "module": "golang.org/x/net",
-    "version": "v0.60.0",
+    "version": "v0.64.0",
     "license_files": [
       {
         "file": "LICENSE",
@@ -181,7 +181,7 @@
   },
   {
     "module": "golang.org/x/sync",
-    "version": "v0.23.0",
+    "version": "v0.25.0",
     "license_files": [
       {
         "file": "LICENSE",
@@ -193,7 +193,7 @@
   },
   {
     "module": "golang.org/x/text",
-    "version": "v0.42.0",
+    "version": "v0.44.0",
     "license_files": [
       {
         "file": "LICENSE",

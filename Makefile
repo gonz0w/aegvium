@@ -144,7 +144,10 @@ research-native-official-connector-build: storage-image-preflight
 research-native-connector-build: storage-image-preflight
 	python3 tools/native-engine.py --connector-comparison --connector-source-build
 
-.PHONY: research-configured-caddy
+.PHONY: research-configured-caddy research-native-official-configured-caddy
+research-native-official-configured-caddy: storage-image-preflight
+	python3 tools/native-engine.py --official-baseline --lab-proxy --connector-comparison --connector-source-build --configured-caddy
+
 research-configured-caddy: storage-image-preflight
 	python3 tools/native-engine.py --lab-proxy --connector-comparison --connector-source-build --configured-caddy
 

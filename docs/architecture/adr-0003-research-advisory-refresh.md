@@ -18,3 +18,59 @@ Add a local advisory gate that compares the scanner's module SBOM with independe
 Repeat host tests/vet/race/cross-builds, the exact native connector wire/reload matrix, ordinary engine controls and actual relayd/companion paths. Bind fresh output identities separately from older native compilation. Native compilation of the refreshed connector uses the existing offline unprivileged profile and unchanged predeclared limits. [Qualification and rollback](../milestones/M1/DEPENDENCY-REMEDIATION.md) define acceptance. No fixture policy or expected status/backend effect changes are authorized by this decision.
 
 Rollback restores the previous module files and reviewed inventory from the parent revision, then rebuilds and repeats checks. That restores known-vulnerable research pins, so retain isolated lab restrictions and the explicit findings. Preserve all historical evidence; no service, product graph, installer or live network changes here.
+
+## Stock research refresh for #164
+
+The owner authorized a scoped transitive refresh after the published advisory
+gate rejected the x/net v0.60.0 selection on `40112d0`. Select v0.64.0, the
+highest minimum fix reported for that module. [The stock delta](../../research/stock-dependency-refresh.json)
+records archive and module checksums, upstream revision identities and prior
+versions for both research graphs. The engine changes eight selected versions
+and the connector changes nine. Both retain their original module paths.
+Six changed modules supply OpenBSD connector packages. Their LICENSE and
+PATENTS files are byte-identical to the reviewed copies. All 204 target legal
+files were rechecked. Existing private use and distribution limits apply.
+
+Both engine dependency checks passed during staging. Connector host admission
+still failed, including the direct Caddy pin and the JOSE v3 dependency.
+The connector target check and guest run were withheld. This intermediate
+selection cannot qualify the comparison. Preserve the original policy limits
+and require DR-02–04 on the final candidate. To roll back, restore the module
+files and inventories from `40112d0` together and retain its failed gate.
+
+### Approved Caddy patch and connector graph
+
+For #164 the owner also approved replacing the direct Caddy pin within
+2.11.x and reviewing changed module paths. This supersedes only those DR-01
+restrictions for this comparison. Keep the Coraza, CRS, adapter and toolchain
+pins, fixture expectations and published advisory thresholds unchanged.
+
+Choose Caddy v2.11.9, the current patch in the approved line. The minimum
+v2.11.5 also passed staged vet but omits subsequent patches. The initial
+v2.11.9 selection with go.step.sm/crypto v0.92.0 failed vet because Smallstep
+certificates v0.30.2 still expects the JOSE v3 API (log SHA-256
+`2b467edd715c2327a159c10881a855ba6c53cfdb56076737eb4b8479cc7ee77a`).
+Select certificates v0.31.0 with crypto v0.95.0 and JOSE v4.1.9. Use the
+compatible OpenTelemetry v1.47.0 SDK and compress v1.20.2. The connector
+selects x/net v0.65.0 while the separate engine remains on v0.64.0.
+
+The manifest's second step compares the staged connector selection above
+with 567 selected entries including main. It records 222 updates, 54 additions
+and seven removals. Four unloaded modules lack proxy origin metadata. Their
+revisions were resolved from upstream tags or pseudo-version commits via the
+GitHub API. Preserve checksum-database identities for all changes.
+
+The [target inventory](../../research/coraza/connector-dependencies.json)
+contains 155 third-party modules and 205 legal files. Loaded packages drop
+JOSE v3, github.com/google/cel-go and go.yaml.in/yaml/v2. Add cel.dev/cel-go
+and whatwg-url (Apache-2.0), bitset, go-urlpattern and httpsfv (BSD-3-Clause).
+Keep the changed MySQL AUTHORS and nested cryptobyte BSD license and PATENTS.
+No external distribution approval. Staged host and target checks for both
+graphs report zero IDs. The earlier exceptions remain exact-version bounded.
+Revert both steps together to restore the previous blocked selection.
+
+The [Git revision index](../../research/stock-git-revisions.json) maps each
+archive sum in the stock delta to its exact upstream commit. The initial
+combined manifest triggered 249 Sourcegraph token warnings on public Git
+object IDs. All flagged fields were checked against repository or upstream
+revisions. The separate index preserves all identities without scanner changes.

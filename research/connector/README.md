@@ -1,6 +1,6 @@
 # Isolated existing-connector comparison
 
-Private bounded research. Read [CE-01–04](../../docs/milestones/M1/CONNECTOR-EXECUTION.md), [ADR-0002](../../docs/architecture/adr-0002-isolated-connector-comparison.md) and the [reviewed dependency graph](../coraza/connector-dependencies.json) before changing pins. The companion module remains separate. [ADR-0003](../../docs/architecture/adr-0003-research-advisory-refresh.md) and the [refresh manifest](../dependency-refresh.json) now govern the compatible transitive refresh; direct candidate/rules/toolchain pins stay fixed.
+Private bounded research. Read [CE-01–04](../../docs/milestones/M1/CONNECTOR-EXECUTION.md), [ADR-0002](../../docs/architecture/adr-0002-isolated-connector-comparison.md) and the [reviewed dependency graph](../coraza/connector-dependencies.json) before changing pins. The companion module remains separate. [ADR-0003](../../docs/architecture/adr-0003-research-advisory-refresh.md) and the [stock manifest](../stock-dependency-refresh.json) govern the #164 Caddy v2.11.9 selection. Run `make research-native-official-configured-caddy` only with an approved image budget after signed verification. The current target has 155 modules and 205 legal files. Earlier counts and outcomes below are historical.
 
 ```
 make research-connector-test

@@ -24,4 +24,6 @@ The [buffer wake packet](../../docs/milestones/M1/RELAYD-BUFFER.md) adds four di
 
 ## Compatible dependency refresh
 
+For #164 the engine selects x/net v0.64.0. See the [stock delta](../stock-dependency-refresh.json) for reviewed changes. The following results belong to the earlier selection.
+
 [ADR-0003](../../docs/architecture/adr-0003-research-advisory-refresh.md) reviews x/net v0.60.0 and its selected companions without changing Coraza/CRS/Go pins or module paths. [Fresh evidence](../native/dependency-remediation-observations.json) removes the earlier five module-only x/net IDs: complete host/OpenBSD-target scans now report zero findings for this research module. Native execution repeats all 163 ordinary controls and actual relayd companion paths; those executables are fresh host cross-builds in this run. Earlier native compilation keeps its original graph/scope. `make research-advisories` also checks the separate connector graph, whose two residual findings still block adoption.
