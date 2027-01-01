@@ -156,6 +156,19 @@ type matchedReply struct {
 	err      error
 }
 
+func caddyChildCommand(t *testing.T, ctx context.Context, root string, guest bool) *exec.Cmd {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestMatchedResources$")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "AEGVIUM_MATCH_CHILD=yes", "AEGVIUM_MATCH_ROOT=" + root, "XDG_DATA_HOME=" + filepath.Join(root, "data"), "XDG_CONFIG_HOME=" + filepath.Join(root, "config"), "NO_PROXY=*", "GOTELEMETRY=off"}
+	if guest {
+		cmd.Env = append(cmd.Env, "AEGVIUM_MATCH_ARM=caddy", "AEGVIUM_CONNECTOR_REPEAT=owned-guest")
+	}
+	return cmd
+}
+
 func TestMatchedResources(t *testing.T) {
 	arm := os.Getenv("AEGVIUM_MATCH_ARM")
 	guest := runtime.GOOS == "openbsd"
@@ -298,15 +311,7 @@ func TestMatchedResources(t *testing.T) {
 		cmd = exec.CommandContext(ctx, "/var/aegvium-lab-proxy", "-config", route)
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "AEGVIUM_LAB_PROXY=owned-guest"}
 	} else {
-		exe, err := os.Executable()
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd = exec.CommandContext(ctx, exe, "-test.run=^TestMatchedResources$")
-		cmd.Env = []string{"PATH=/usr/bin:/bin", "AEGVIUM_MATCH_CHILD=yes", "AEGVIUM_MATCH_ROOT=" + root, "XDG_DATA_HOME=" + filepath.Join(root, "data"), "XDG_CONFIG_HOME=" + filepath.Join(root, "config"), "NO_PROXY=*", "GOTELEMETRY=off"}
-		if guest {
-			cmd.Env = append(cmd.Env, "AEGVIUM_MATCH_ARM=caddy", "AEGVIUM_CONNECTOR_REPEAT=owned-guest")
-		}
+		cmd = caddyChildCommand(t, ctx, root, guest)
 	}
 	input, err := cmd.StdinPipe()
 	if err != nil {

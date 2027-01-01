@@ -25,7 +25,7 @@ def inputs(relay_uid, marker):
 
 def script(hashes, relay_uid):
     content = (ROOT/'tools/native/sender-containment.sh').read_bytes()
-    for name in ('marker', 'open', 'protected', 'profile', 'engine', 'program', 'checker'):
+    for name in ('marker', 'open', 'protected', 'profile', 'engine', 'program', 'checker', 'connector'):
         content = content.replace((name.upper()+'_SHA256').encode(), hashes.get(name, '0'*64).encode())
     return content.replace(b'RELAY_UID', str(relay_uid).encode())
 

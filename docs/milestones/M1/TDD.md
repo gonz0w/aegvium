@@ -115,6 +115,11 @@ The [private source export packet](NATIVE-ENGINE.md#reproducible-private-source-
 
 The [cleanup/finalization packet](NATIVE-ENGINE.md#consolidated-cleanup-and-finalization-repair) adds CF-01–04 as one outcome: strict atomic supervisor receipts, independent absence/integrity gates, failed-publication handling and their fault regressions. Existing fake profiles and real owned host-child controls remain separate from one exclusive ordinary native component repeat; no affected traffic/security validation resumes.
 
+[PC-01–04](PROTOCOL-COMPARISON.md) adds normal identity, TLS,
+HTTP/1.1 reuse, bounded uploads and a finite flush after the matched controls.
+Run `make research-native-official-protocol` only with a fresh approved guest
+and storage budget.
+
 [MR-01–04](MATCHED-RESOURCES.md) adds an opt-in matched resource, reload
 and recovery comparison after all stock configured-server controls pass.
 Run `make research-native-official-matched` with explicit reviewed image

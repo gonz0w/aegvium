@@ -167,7 +167,7 @@ class RunnerProgressTests(unittest.TestCase):
                 stack.enter_context(patch.object(ENGINE, name, return_value={**built, 'admitted': True}))
             modules = [ENGINE.WIRING, ENGINE.SIGNALS, ENGINE.BODY, ENGINE.LAB_PROXY, ENGINE.LAB_TLS,
                        ENGINE.SENDER, ENGINE.CLIENT_IDENTITY, ENGINE.BACKEND_ISOLATION,
-                       ENGINE.REQUEST_WIRE, ENGINE.CONNECTOR, ENGINE.CONFIGURED, ENGINE.MATCHED, ENGINE.LIFECYCLE]
+                       ENGINE.REQUEST_WIRE, ENGINE.CONNECTOR, ENGINE.CONFIGURED, ENGINE.MATCHED, ENGINE.PROTOCOL, ENGINE.LIFECYCLE]
             calls = {}
             for module in modules:
                 calls[module.__name__] = stack.enter_context(patch.object(module, 'guest_run',
@@ -187,6 +187,9 @@ class RunnerProgressTests(unittest.TestCase):
                     'program': digest, 'checker': digest, 'engine': digest, 'uid': '32767'})
                 configured = calls[ENGINE.CONFIGURED.__name__]
                 matched = calls[ENGINE.MATCHED.__name__]
+                protocol = calls[ENGINE.PROTOCOL.__name__]
+                if connector_fault == 'protocol':
+                    protocol.return_value['admitted'] = False
                 if connector_fault == 'metrics':
                     matched.return_value['admitted'] = False
                 if connector_fault == 'control':
@@ -321,7 +324,7 @@ class RunnerProgressTests(unittest.TestCase):
                 self.assertFalse(report['native_build'])
                 scope = 'stock-configured-caddy' if stock_caddy else 'stock-native-connector'
                 if '--matched-resources' in flags:
-                    scope = 'stock-matched-resources'
+                    scope = 'stock-protocol-comparison' if '--protocol-comparison' in flags else 'stock-matched-resources'
                 self.assertEqual(report['scope'], scope)
                 self.assertEqual(report['profile']['deadline_seconds'], 3600)
                 self.assertEqual(report['profile']['connector_build_deadline_seconds'], 3000)
@@ -333,7 +336,11 @@ class RunnerProgressTests(unittest.TestCase):
                 selected = {ENGINE.CONNECTOR.__name__}
                 if '--matched-resources' in flags:
                     selected.add(ENGINE.MATCHED.__name__)
-                    if connector_fault and connector_fault != 'metrics':
+                    if '--protocol-comparison' in flags and connector_fault in (None, 'protocol'):
+                        selected.add(ENGINE.PROTOCOL.__name__)
+                        protocol.assert_called_once_with(guest_type.return_value, work, lab.return_value,
+                                                         digest, {'admitted': True}, ENGINE.SENDER)
+                    if connector_fault and connector_fault not in ('metrics', 'protocol'):
                         matched.assert_not_called()
                     else:
                         matched.assert_called_once_with(guest_type.return_value, work, lab.return_value, digest)
@@ -427,6 +434,18 @@ class RunnerProgressTests(unittest.TestCase):
         self.assertFalse(report['passed'])
         self.assertEqual(report['progress']['stopped_stage'], 'native')
         self.assertTrue(journal['finished'] and journal['teardown_verified'])
+
+    def test_protocol_after_matched_admission(self):
+        for fault, stopped in ((None, None), ('metrics','matched_resources'), ('protocol','protocol_comparison')):
+            with self.subTest(fault=fault):
+                status, report, journal = self.exercise(
+                    ['--official-baseline', '--lab-proxy', '--connector-comparison', '--connector-source-build',
+                     '--configured-caddy', '--matched-resources', '--protocol-comparison'], connector_fault=fault)
+                self.assertEqual(status, int(bool(fault)))
+                self.assertEqual(report['passed'], fault is None)
+                self.assertEqual([s['name'] for s in journal['stages'][-3:]],
+                                 ['matched_resources', 'protocol_comparison', 'subset_gate'])
+                self.assertEqual(report['progress']['stopped_stage'], stopped)
 
     def test_matched_only_after_configured_admission(self):
         for fault, stopped in ((None, None), ('admitted','configured_caddy'),

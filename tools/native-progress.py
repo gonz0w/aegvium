@@ -33,7 +33,8 @@ def plan(args):
         ('connector_native_build', args.connector_source_build),
         ('connector_comparison', args.connector_comparison),
         ('configured_caddy', args.configured_caddy),
-        ('matched_resources', getattr(args, 'matched_resources', False)), ('subset_gate', True),
+        ('matched_resources', getattr(args, 'matched_resources', False)),
+        ('protocol_comparison', getattr(args, 'protocol_comparison', False)), ('subset_gate', True),
     ]
     return stages + [name for name, selected in optional if selected]
 
