@@ -227,8 +227,10 @@ the 180-second repeat and verification before compilation. Use a fresh
 /home directory and compile offline as UID 32767. Install both native
 outputs as root:wheel mode 0555. Verify both hashes before and after
 the repeat. Require the same UID and engine identity for all 163 ordinary
-cases with no skips. Record host cross-builds separately. The standalone
-checker is built and installed here. Connected behavior remains separate.
+cases with no skips. Record host cross-builds separately. The six
+`TestReadyCheckerTCP` cases include local readiness transitions using the
+installed guest-built checker. The relayd-connected readiness matrix is
+a separate study.
 
 SEN-03. Exercise mode exclusion, capacity, changed inputs, time refusal,
 transfer/build failures, compiler and output identity, and no fallback on
