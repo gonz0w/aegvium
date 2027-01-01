@@ -49,3 +49,19 @@ backend effects, call counts, timeouts and cleanup. Preserve redacted
 partial results separately on failure. A repeat cannot establish the cause
 of the earlier failure. No later wire study, runtime adoption or service
 activation. Rollback removes the stock companion selector and keeps evidence.
+
+### Stock companion result
+
+[PR #163](https://github.com/gonz0w/aegvium/pull/163) records signed
+`0230f0d63150422d09ff7549204cc0ca9d92ce77`, tree
+`b3e12025ca7bbd25b82909768c4bb272f74d36b5`, and stock OpenBSD 7.9 amd64
+run `0b331951-0330-48b8-819c-8dbcad662599`. Report SHA-256
+`58aef40f1b5ceaccd0819da417e03764f98f63c020c80d257470409e47b0f849`.
+
+All 163 engine cases, 42 companion paths, three load phases and seven
+startup rejections passed using guest-built outputs. All 53 transport
+records reconciled, including the four expected negative outcomes.
+The three previously failing reload cases met their response and backend
+effect expectations. Source, base, application, listener, TLS and VM
+teardown checks passed. The [original failure](../../../research/native/request-wire-native-failure.json)
+remains unexplained. This run did not include the later 52-row wire study.

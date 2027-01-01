@@ -44,4 +44,9 @@ Rollback removes the diagnostic helper/fixture calls/admission fields and rebuil
 
 [Host-only evidence](../../../research/coraza/transport-diagnostic-observations.json) binds `c4c87de9247242eef45ce0d4c7a6369c85ce2cc1`. Three focused helper tests, fake-client classification/redaction, concurrent call IDs under host race instrumentation, admission mutation checks, vet, OpenBSD cross-compilation and 107 local repository tests pass. The application Go code and dependency graph are unchanged.
 
-No native diagnostic integration or affected security validation rerun occurred. TD implementation/tooling checks are observed; native integration and diagnosis of the retained legacy failure remain pending. The old failure and all later unexecuted scopes stay unchanged. Affected validation remains paused under the reported access notice; no access expansion or safeguard bypass is implied.
+That host study did not run native diagnostics. The subsequent
+[stock companion repeat](LAB-CONCURRENCY.md#stock-companion-result)
+verified the diagnostic integration on OpenBSD. It did not establish
+the cause of the earlier reload failure or exercise the later wire matrix.
+The [current validation policy](../../engineering/review.md#security-validation-output-and-access)
+supersedes the historical pause.
