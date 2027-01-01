@@ -95,6 +95,19 @@ class BaselineTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, 2)
                 git.assert_not_called()
 
+    def test_matched_needs_all_controls_without_extras(self):
+        flags = ['--official-baseline', '--lab-proxy', '--connector-comparison',
+                 '--connector-source-build', '--configured-caddy']
+        for selected in [flags[:i]+flags[i+1:] for i in range(len(flags))] + [
+                flags+['--inject-failure','test'], flags+['--relayd-config'], []]:
+            with self.subTest(selected=selected), patch.object(sys, 'argv', [
+                    'native-engine.py','--matched-resources', *selected]), patch.object(
+                    ENGINE, 'git') as git, redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    ENGINE.run()
+                self.assertEqual(error.exception.code, 2)
+                git.assert_not_called()
+
     def test_stock_connector_requires_exclusive_native_build(self):
         selected = ['native-engine.py', '--official-baseline', '--connector-comparison']
         for extra in ([], ['--lab-proxy'], ['--configured-caddy'], ['--source-build'],
