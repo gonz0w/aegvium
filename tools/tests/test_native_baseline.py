@@ -95,6 +95,19 @@ class BaselineTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, 2)
                 git.assert_not_called()
 
+    def test_stock_identity_stays_separate(self):
+        flags = ['--official-baseline', '--lab-proxy', '--connector-comparison',
+                 '--connector-source-build', '--configured-caddy', '--matched-resources', '--protocol-comparison']
+        for selected in [flags[:i]+flags[i+1:] for i in range(len(flags))] + [
+                flags+['--request-wire'], flags+['--client-identity'], []]:
+            with self.subTest(selected=selected), patch.object(sys, 'argv', [
+                    'native-engine.py','--stock-identity', *selected]), patch.object(
+                    ENGINE, 'git') as git, redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    ENGINE.run()
+                self.assertEqual(error.exception.code, 2)
+                git.assert_not_called()
+
     def test_protocol_requires_exact_profile(self):
         flags = ['--official-baseline', '--lab-proxy', '--connector-comparison',
                  '--connector-source-build', '--configured-caddy', '--matched-resources']

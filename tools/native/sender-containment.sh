@@ -91,7 +91,7 @@ preflight)
     exit 0
     ;;
 run) phases='baseline protected rollback reprotected' ;;
-protocol) phases=protected ;;
+protocol|identity) phases=protected ;;
 *) exit 2 ;;
 esac
 trap - EXIT
@@ -103,6 +103,20 @@ compare before-run
 if pgrep -x relayd >/dev/null; then exit 1; else [ "$?" -eq 1 ]; fi
 owned_pid=''
 pf_changed=0
+alias_added=0
+ipv4_snapshot() {
+    ifconfig -A lo0 inet > "$1.ifconfig" || return 1
+    awk '$1 == "inet" {print; n++} END {exit !n}' "$1.ifconfig" > "$1.inet"
+}
+restore_alias() {
+    if [ "$alias_added" = 1 ]; then
+        ifconfig lo0 inet 127.0.0.2 delete || return 1
+        alias_added=0
+        ipv4_snapshot restored || return 1
+        cmp -s original.inet restored.inet || return 1
+        printf 'SENDER-ALIAS\trestored\n'
+    fi
+}
 pf_before=$(cat before.enabled)
 alive() { pgrep -x relayd | awk -v pid="$owned_pid" '$1 == pid {found=1} END {exit !found}'; }
 stop_relay() {
@@ -130,6 +144,7 @@ cleanup() {
     stopped=1
     restored=1
     stop_relay || { prior=1; stopped=0; }
+    restore_alias || { prior=1; restored=0; }
     if [ "$pf_changed" -eq 1 ]; then
         if ! kill_owned_states; then prior=1; stopped=0; fi
         if ! /sbin/pfctl -o none -f restore.pf; then prior=1; restored=0; fi
@@ -161,7 +176,7 @@ protocol_arm() {
     su -m nobody -c 'set -eu; [ "$(id -u)" -eq 32767 ]; cd /var/aegvium-connector; export AEGVIUM_CONNECTOR_REPEAT=owned-guest; exec ./compare.test -test.v -test.timeout=90s -test.run="^TestProtocolComparison$"'
     [ "$(sha256 -q /var/aegvium-connector/compare.test)" = 'CONNECTOR_SHA256' ]
 }
-if [ "$AEGVIUM_SENDER_STAGE" = protocol ]; then
+if [ "$AEGVIUM_SENDER_STAGE" != run ]; then
     stop_relay
     printf 'SENDER\tconnector\tCONNECTOR_SHA256\n'
     protocol_arm caddy
@@ -194,8 +209,22 @@ for phase in $phases; do
     fi
     /usr/sbin/relayd -d -f profile.conf > "$phase.daemon-log" 2>&1 &
     owned_pid=$!
-    if [ "$AEGVIUM_SENDER_STAGE" = protocol ]; then
+    if [ "$AEGVIUM_SENDER_STAGE" != run ]; then
         protocol_arm companion
+        if [ "$AEGVIUM_SENDER_STAGE" = identity ]; then
+            ipv4_snapshot original
+            awk '$2 == "127.0.0.2" {exit 1}' original.inet
+            ifconfig lo0 inet 127.0.0.2 netmask 255.255.255.255 alias
+            alias_added=1
+            ipv4_snapshot active
+            awk '$2 == "127.0.0.2" {n++} END {exit (n != 1)}' active.inet
+            printf 'SENDER-ALIAS\tactive\n'
+            [ "$(sha256 -q /var/aegvium-lab/engine.test)" = 'ENGINE_SHA256' ]
+            # shellcheck disable=SC2016
+            su -m nobody -c 'set -eu; [ "$(id -u)" -eq 32767 ]; cd /var/aegvium-lab; export AEGVIUM_STOCK_IDENTITY=owned-guest; exec ./engine.test -test.v -test.timeout=45s -test.run="^TestStockClientIdentity$"'
+            [ "$(sha256 -q /var/aegvium-lab/engine.test)" = 'ENGINE_SHA256' ]
+            restore_alias
+        fi
     else
         # The fixed phase name is the only varying argument; no unprivileged PF control.
         # shellcheck disable=SC2016

@@ -39,3 +39,33 @@ or determine which layer delayed delivery. No indefinite streams, upgrades,
 HTTP/2 or HTTP/3 qualification. Mutate receipt order, identities, outcomes,
 counters, restoration and exit status in host tests. Retain partial failures.
 The host Caddy rehearsal is tooling evidence only.
+
+## Distinct client identity for #15
+
+PC-05. With fresh authorization only, run `make research-native-official-identity`
+under the PC-01 limits. Keep all PC-02–04 controls and the 240-second
+protocol supervisor. After both ordinary arms pass, keep the same protected
+relayd and run the hash-checked engine test as nobody. Temporarily add one
+unused guest-only loopback alias. Require its removal and compare the original
+IPv4 addresses before accepting PF restoration. No host changes or parser study.
+
+PC-06. Exercise the [CI-01–03](CLIENT-IDENTITY.md) constructor with test-only
+Coraza phase-one decisions, a private app.test certificate and ordinary GETs.
+The guest client binds the alias and connects to real relayd. Only the host
+rehearsal supplies a synthetic prefix. Require these ordered observations
+after readiness, each on a fresh verified HTTP/1.1 TLS connection.
+
+| Identity setting | Client | Status | Backend effects |
+| --- | --- | ---: | ---: |
+| Default | Alias | 200 | 1 |
+| Enabled | Alias at selected port | 452 | 0 |
+| Enabled | Alias at different port | 451 | 0 |
+| Enabled | Original loopback | 200 | 1 |
+
+The exact address and port rule precedes the address-only rule. The protected
+policy admits only the original loopback sender from relayd to the data port.
+Reject missing, duplicate or changed rows, incomplete cleanup and insufficient
+allow activity. Record only case labels and counts. This verifies the component
+behind relayd separately from the unchanged normal-CRS CLI. No new runtime
+rule, public listener, header, authentication claim or production adoption.
+Revert PC-05–06 and the optional selector, fixture and admission checks together.
