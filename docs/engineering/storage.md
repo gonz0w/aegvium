@@ -56,13 +56,26 @@ and existing evidence under their own policies. The reviewed source of
 [BSD license](../../.agent-temper/LICENSE). The [local adapter](../../tools/run_retained.py)
 uses the existing storage guard and [limits](../../retention.toml).
 
-For each suite, host OS and architecture, retain the last three completed
+For each suite, host OS and architecture, retain the last two completed
 passes or failures in the user's private `$HOME/.temper-test-logs-v1` project
 store across checkouts. Use a persistent home outside Git. Each store retains
 a compact `cycles.json` ledger. It holds failures and interruptions.
 An interruption does not advance the window. Only newly managed, verified,
 unheld expired logs may retire automatically after a fresh matching preview.
 Record the retired IDs and storage measurements printed to stderr.
+
+Before the first two-cycle run on a bound three-cycle store, coordinate
+all checkouts and stop new admissions for that suite. Confirm holds first.
+With owner approval and an idle group, run
+`python3 -B tools/run_retained.py --migrate SUITE` with the exact Make suite
+name under its normal account on the original host OS and architecture.
+Keep the receipt. This verifies limits, log contents, group and ledger
+under lock, updates the window and retires only expired unheld logs
+against a matching plan. A repeat rechecks the current state.
+Stop on refusal, partial removal or an unexpected writer. Preserve the
+ledger and all holds. Never edit the ledger or switch homes to avoid
+a refusal. Keep the compatible runner when rolling back other changes.
+Retired log detail cannot be restored from a digest.
 
 Use only approved diagnostics. Do not share raw logs. Keep commands and exact
 source changes with the review evidence. HEAD identifies the checkout base.
