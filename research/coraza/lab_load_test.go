@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -85,6 +86,8 @@ type labLoadRow struct {
 }
 
 type labLoadFixture struct {
+	inflight     *labInflight
+	trace        *labTransportTrace
 	control      *labBackendControl
 	mu           *sync.Mutex
 	receipts     *[]labBackendReceipt
@@ -183,11 +186,26 @@ func runLabWorkloads(t *testing.T, f labLoadFixture) {
 		hold.close()
 		emit("mixed", before, collect(done, 4), health, 0, false, []int{200, 200, 403, 403}, 2)
 	})
-	t.Run("inflight-reload", func(t *testing.T) {
+	if !t.Run("inflight-reload", func(t *testing.T) {
 		before, hold := begin()
 		defer hold.close()
+		f.inflight.begin(f.trace.next.Load() + 1)
 		done := burst([]input{{"GET", "/held/inflight", "api.test", ""}})
-		waitEntered(hold, 1)
+		entered := false
+		select {
+		case <-hold.entered:
+			entered = true
+		case <-time.After(time.Second):
+		}
+		row := f.inflight.finish(entered, done)
+		defer func() {
+			raw, _ := json.Marshal(row)
+			t.Logf("LAB-INFLIGHT %s", raw)
+		}()
+		if !entered {
+			hold.close()
+			t.Fatal("native held work deadline")
+		}
 		f.signalReload(f.replacement)
 		early := false
 		select {
@@ -202,7 +220,9 @@ func runLabWorkloads(t *testing.T, f labLoadFixture) {
 			f.expectEvent("owned lab reload accepted")
 		}
 		emit("inflight-reload", before, codes, health, 1, early, []int{200}, 1)
-	})
+	}) {
+		t.FailNow()
+	}
 }
 
 // Exercise the workload coordinator against the real admission/generation/WAF
@@ -211,8 +231,13 @@ func TestLabWorkloadsHost(t *testing.T) {
 	var mu sync.Mutex
 	var receipts []labBackendReceipt
 	control := &labBackendControl{}
+	var inflight labInflight
+	trace := newLabTransportTrace()
 	backend := func(name string) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if name == "api.test" {
+				inflight.count(&inflight.row.Handler)
+			}
 			data, e := io.ReadAll(r.Body)
 			if e != nil {
 				t.Error(e)
@@ -224,6 +249,9 @@ func TestLabWorkloadsHost(t *testing.T) {
 			}
 			mu.Lock()
 			receipts = append(receipts, labBackendReceipt{string(data), clean, name, r.Host})
+			if name == "api.test" {
+				inflight.count(&inflight.row.Receipts)
+			}
 			mu.Unlock()
 			defer control.enter(r)()
 			io.WriteString(w, "owned\n")
@@ -233,7 +261,12 @@ func TestLabWorkloadsHost(t *testing.T) {
 	defer plain.Close()
 	ca, cert, _, _ := labTLSMaterial(t)
 	secure := httptest.NewUnstartedServer(backend("api.test"))
-	secure.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+	secure.Config.ConnState = inflight.state
+	secure.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12,
+		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+			inflight.count(&inflight.row.Hello)
+			return &cert, nil
+		}}
 	secure.StartTLS()
 	defer secure.Close()
 	original := LabConfig{Version: 1, Routes: []LabRoute{{Host: "app.test", Backend: plain.URL}, {Host: "api.test", Backend: secure.URL, TLSServerName: "api.test", TLSCAFile: ca}}}
@@ -248,7 +281,8 @@ func TestLabWorkloadsHost(t *testing.T) {
 		t.Fatal(e)
 	}
 	events := make(chan string, 1)
-	runLabWorkloads(t, labLoadFixture{control: control, mu: &mu, receipts: &receipts, request: func(method, path, host, media, body string) int {
+	runLabWorkloads(t, labLoadFixture{inflight: &inflight, trace: trace, control: control, mu: &mu, receipts: &receipts, request: func(method, path, host, media, body string) int {
+		trace.next.Add(1)
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Host = host
 		r.Header.Set("User-Agent", "Aegvium owned lab")
@@ -264,6 +298,13 @@ func TestLabWorkloadsHost(t *testing.T) {
 		proxy.servers[1].Handler.ServeHTTP(w, httptest.NewRequest("HEAD", "/ready", nil))
 		return w.Code
 	}, signalReload: func(data []byte) {
+		inflight.mu.Lock()
+		row := inflight.row
+		frozen := inflight.start.IsZero()
+		inflight.mu.Unlock()
+		if !frozen || row.ExpectedID != 10 || !row.Entered || row.Queued || row.New != 1 || row.Hello != 1 || row.Handler != 1 || row.Receipts != 1 {
+			t.Fatal("missing held API entry before reload")
+		}
 		config, e := ReadLabConfig(bytes.NewReader(data))
 		if e != nil {
 			t.Fatal(e)
@@ -286,4 +327,77 @@ func TestLabWorkloadsHost(t *testing.T) {
 			t.Fatal("host reload did not finish")
 		}
 	}, events: events, replacement: data})
+}
+
+// The API fixture sees one isolated load request during this window.
+// Count callbacks only. Never retain connection or request arguments.
+type labInflightRow struct {
+	ExpectedID int64 `json:"expected_id"`
+	Elapsed    int64 `json:"elapsed_ms"`
+	New        int   `json:"new_connections"`
+	Hello      int   `json:"certificate_calls"`
+	Handler    int   `json:"handlers"`
+	Receipts   int   `json:"receipts"`
+	Entered    bool  `json:"entered"`
+	Queued     bool  `json:"client_queued"`
+}
+
+type labInflight struct {
+	mu    sync.Mutex
+	start time.Time
+	row   labInflightRow
+}
+
+func (o *labInflight) begin(id int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.row = labInflightRow{ExpectedID: id}
+	o.start = time.Now()
+}
+
+func (o *labInflight) count(field *int) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.start.IsZero() {
+		(*field)++
+	}
+}
+
+func (o *labInflight) state(_ net.Conn, state http.ConnState) {
+	if state == http.StateNew {
+		o.count(&o.row.New)
+	}
+}
+
+func (o *labInflight) finish(entered bool, done <-chan int) labInflightRow {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	row := &o.row
+	row.Elapsed = time.Since(o.start).Milliseconds()
+	row.Entered, row.Queued = entered, len(done) != 0
+	o.start = time.Time{}
+	return *row
+}
+
+func TestLabInflightWindow(t *testing.T) {
+	var o labInflight
+	done := make(chan int, 1)
+	o.state(nil, http.StateNew)
+	o.begin(47)
+	done <- 0
+	got := o.finish(false, done)
+	if got.ExpectedID != 47 || got.Entered || !got.Queued || got.New != 0 || <-done != 0 {
+		t.Fatal("deadline snapshot consumed or misreported client result")
+	}
+	o.begin(48)
+	o.state(nil, http.StateNew)
+	o.state(nil, http.StateClosed)
+	o.count(&o.row.Hello)
+	o.count(&o.row.Handler)
+	o.count(&o.row.Receipts)
+	got = o.finish(true, done)
+	o.count(&o.row.Handler)
+	if !got.Entered || got.Queued || got.New != 1 || got.Hello != 1 || got.Handler != 1 || got.Receipts != 1 || o.row.Handler != 1 {
+		t.Fatal("entry snapshot changed")
+	}
 }

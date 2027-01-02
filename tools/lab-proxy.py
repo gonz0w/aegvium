@@ -85,6 +85,29 @@ def transport_diagnostics(text, complete=False):
     return {'valid':True,'complete':final,'call_count':len(rows),'rows':sorted(rows,key=lambda r:r['id'])}
 
 
+def inflight_diagnostic(text, load=None):
+    lines = [line.split('LAB-INFLIGHT', 1)[1] for line in text.splitlines() if 'LAB-INFLIGHT' in line]
+    if not lines and load is None:
+        return None
+    if len(lines) != 1:
+        raise ValueError('missing or duplicate inflight observation')
+    row = json.loads(lines[0], object_pairs_hook=unique_trace_fields)
+    counts = ('new_connections', 'certificate_calls', 'handlers', 'receipts')
+    flags = ('entered', 'client_queued')
+    if (type(row) is not dict or set(row) != {*counts, *flags, 'expected_id', 'elapsed_ms'}
+            or any(type(row[k]) is not bool for k in flags)
+            or any(type(row[k]) is not int for k in (*counts, 'expected_id', 'elapsed_ms'))
+            or not 1 <= row['expected_id'] <= 200 or not 0 <= row['elapsed_ms'] <= 120000
+            or not 200 >= row['new_connections'] >= row['certificate_calls'] >= row['handlers']
+            >= row['receipts'] >= int(row['entered'])):
+        raise ValueError('invalid inflight observation')
+    if load is not None and (not row['entered'] or row['client_queued']
+            or any(row[k] != 1 for k in counts)
+            or row['expected_id'] != load['id'] or load['status'] != 200 or load['stage'] != 'complete'):
+        raise ValueError('inflight entry and transport disagree')
+    return row
+
+
 def admit(text,hashes):
     rows,receipts={},{}
     loads={}
@@ -143,7 +166,8 @@ def admit(text,hashes):
     readiness=[r for r in diagnostics['rows'] if r['case']=='readiness']
     load=[r for r in diagnostics['rows'] if r['case']=='load']
     if not readiness or readiness[-1]['status']!=421 or len(load)!=10 or sorted(r['status'] for r in load)!=[200]*7+[403]*2+[503]:raise ValueError('transport readiness/load coverage incomplete')
-    return {'admitted':True,'case_count':len(EXPECTED), 'load_case_count':len(LOAD_PHASES),'loads':[loads[p] for p in sorted(loads)],'config':config,'reload':reload,'cases':[rows[n] for n in sorted(rows)],'receipts':receipts,'transport_diagnostics':diagnostics}
+    inflight = inflight_diagnostic(text, load[-1])
+    return {'admitted':True,'inflight':inflight,'case_count':len(EXPECTED), 'load_case_count':len(LOAD_PHASES),'loads':[loads[p] for p in sorted(loads)],'config':config,'reload':reload,'cases':[rows[n] for n in sorted(rows)],'receipts':receipts,'transport_diagnostics':diagnostics}
 
 def guest_run(guest,work,binary,checker,native_program=None):
     program=ROOT/'.tools/research/labproxy-openbsd-amd64';profile=(ROOT/'research/relayd/lab-proxy.conf').read_bytes()
@@ -163,6 +187,8 @@ def guest_run(guest,work,binary,checker,native_program=None):
     result={'hashes':hashes,'log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'supervisor_exit':reply.returncode,'admitted':False,'native_program':native_program is not None}
     try:result['transport_diagnostics']=transport_diagnostics(log.read_text())
     except (ValueError,KeyError,TypeError) as error:result['transport_diagnostics']={'valid':False,'complete':False,'error':str(error)}
+    try:result['inflight']=inflight_diagnostic(log.read_text())
+    except ValueError:result['inflight']={'valid':False}
     try:result.update(admit(log.read_text(),hashes))
     except (ValueError,KeyError,TypeError) as error:result['admission_error']=str(error)
     if reply.returncode:result['admitted']=False

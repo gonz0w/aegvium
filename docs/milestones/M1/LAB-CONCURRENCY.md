@@ -90,3 +90,27 @@ missing or inconsistent milestone fields on new runs. Keep the original
 receipts under their original schema. Rollback removes the test hooks and
 corresponding receipt fields and tests together. No application binary source
 or runtime policy changes.
+
+## Before the in-flight reload
+
+SL-06. On c1b2e226 the last load call completed TLS at 422 ms and wrote
+at 423 ms. EOF followed at 435 ms without a response byte. The coordinator
+timed out waiting for backend entry before sending SIGHUP. The client
+trace cannot distinguish a missing upstream connection from a backend
+handshake or handler interruption. The reload under test had not begun.
+
+Observe only the existing API fixture during the single in-flight call
+after mixed work completes. Count new connections, certificate selection
+callbacks, handler starts and appended API receipts. Snapshot at the entry
+or timeout decision before signaling or releasing. Record the expected
+next transport ID, elapsed milliseconds, entry outcome and whether the
+client result was already queued. Ignore late callbacks. Counts cover
+the window, without attributing a particular socket or an EOF to a process.
+
+SL-07. Preserve the one-second entry wait, held work, signal ordering,
+response, health, effect, cleanup and subsequent gates. No added traffic,
+retries, runtime changes or raw event data. Require one coherent entry
+record matching the last successful load call for admission. Preserve
+partial observations separately on failure. Check timeout, late events,
+redaction, malformed records and success correlation. Roll back the test
+hooks, host checks and new receipt together. Earlier receipts stay unchanged.

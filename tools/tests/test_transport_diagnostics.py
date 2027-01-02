@@ -20,6 +20,31 @@ class TransportDiagnosticsTests(unittest.TestCase):
         row=json.loads(lines[index].split(' ',1)[1]);row[key]=value;lines[index]='LAB-TRANSPORT '+json.dumps(row)
         return '\n'.join(lines)+'\n'
 
+    def test_inflight_entry_requires_one_matching_held_call(self):
+        text = self.text()
+        line = next(x for x in text.splitlines() if x.startswith('LAB-INFLIGHT '))
+        row = LAB.admit(text, baseline.LabProxyTests.hashes)['inflight']
+        self.assertEqual(row['expected_id'], 52)
+        for bad in (text.replace(line, ''), text + line, text.replace(line, line.replace('{', '{"handlers":1,'))):
+            with self.assertRaises(ValueError):
+                LAB.admit(bad, baseline.LabProxyTests.hashes)
+        for key, value in [('handlers', True), ('new_connections', 2), ('certificate_calls', 0),
+                           ('receipts', 0), ('entered', False), ('client_queued', True),
+                           ('expected_id', 51), ('elapsed_ms', -1), ('raw', 'private')]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                LAB.admit(text.replace(line, 'LAB-INFLIGHT '+json.dumps({**row, key:value})),
+                          baseline.LabProxyTests.hashes)
+
+    def test_inflight_timeout_retains_partial_window_only(self):
+        row = dict(expected_id=47, elapsed_ms=1001, new_connections=1, certificate_calls=1,
+                   handlers=0, receipts=0, entered=False, client_queued=True)
+        text = 'LAB-INFLIGHT '+json.dumps(row)
+        self.assertEqual(LAB.inflight_diagnostic(text), row)
+        with self.assertRaises(ValueError):
+            LAB.inflight_diagnostic(text, dict(id=47, status=200, stage='complete'))
+        with self.assertRaises(ValueError):
+            LAB.inflight_diagnostic('LAB-INFLIGHT '+json.dumps(dict(row, receipts=1)))
+
     def test_complete_names_correlate_with_original_outcomes(self):
         result=LAB.admit(self.text(),baseline.LabProxyTests.hashes)
         diagnostic=result['transport_diagnostics']
