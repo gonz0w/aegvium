@@ -15,10 +15,10 @@ spec.loader.exec_module(M)
 
 class MatchedTests(unittest.TestCase):
     def rows(self):
-        return [dict(arm=arm, phase=phase, processes=count, cpu_ms=10*i, rss_kib=1024,
+        return [dict(arm=arm, phase=phase, processes=count, observed_processes=count, checker_exec=False, cpu_ms=10*i, rss_kib=1024,
                      config_bytes=200, latency_us=[10]*len(status), status=status, effects=effects,
                      connections=len(status), reload_us=10 if reload else 0)
-                for arm, count in [('caddy', 1), ('companion', 5)]
+                for arm, count in [('caddy', 1), ('companion', 6)]
                 for i, (phase, status, effects, reload) in enumerate(M.PLAN)]
 
     def test_matched(self):
@@ -35,6 +35,23 @@ class MatchedTests(unittest.TestCase):
         for bad in (rows[:-1], rows[::-1], rows+rows[:1], [*rows[:1], *rows[:1], *rows[2:]]):
             with self.assertRaises(ValueError):
                 M.validate(bad)
+
+    def test_checker_evidence_never_excuses_turnover(self):
+        rows = self.rows()
+        rows[10].update(observed_processes=7, checker_exec=True)
+        self.assertEqual(M.validate(rows), rows)
+        for i, change in [(10, dict(checker_exec=False)), (10, dict(checker_exec=1)),
+                          (10, dict(observed_processes=8)), (10, dict(observed_processes=True)),
+                          (10, dict(processes=5, observed_processes=6)),
+                          (0, dict(observed_processes=2, checker_exec=True))]:
+            bad = copy.deepcopy(rows)
+            bad[i].update(change)
+            with self.subTest(i=i, change=change), self.assertRaises(ValueError):
+                M.validate(bad)
+        for row in rows[7:]:
+            row.update(processes=5, observed_processes=5, checker_exec=False)
+        with self.assertRaises(ValueError):
+            M.validate(rows)
 
     def test_recovery_and_reload(self):
         for i, key, value in [(2,'reload_us',0),(3,'status',[200]*3),(4,'cpu_ms',0),

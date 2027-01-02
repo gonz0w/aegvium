@@ -22,7 +22,7 @@ def validate(rows):
     if len(rows) != 2*len(PLAN):
         raise ValueError('incomplete matched comparison')
     fields = {'arm','phase','processes','cpu_ms','rss_kib','config_bytes','latency_us',
-              'status','effects','connections','reload_us'}
+              'status','effects','connections','reload_us','observed_processes','checker_exec'}
     for i, arm in enumerate(ARMS):
         count = initial = None
         previous = 0
@@ -31,15 +31,19 @@ def validate(rows):
                     or row['status'] != status or any(type(x) is not int for x in row['status'])
                     or row['effects'] != effects or row['connections'] != len(status)):
                 raise ValueError('matched phase or service outcome changed')
-            if (any(type(row[k]) is not int or row[k] < 0 for k in fields-{'arm','phase','latency_us','status'})
+            if (any(type(row[k]) is not int or row[k] < 0 for k in fields-{'arm','phase','latency_us','status','checker_exec'})
                     or type(row['latency_us']) is not list or len(row['latency_us']) != len(status)
                     or any(type(x) is not int or x <= 0 for x in row['latency_us'])
                     or (row['reload_us'] > 0) != reload or not row['rss_kib'] or not row['config_bytes']
                     or row['cpu_ms'] < previous):
                 raise ValueError('invalid resource measurement')
+            proof = row['checker_exec']
+            if (type(proof) is not bool or (proof and arm != 'companion')
+                    or row['observed_processes'] != row['processes'] + int(proof)):
+                raise ValueError('inconsistent checker evidence')
             if count is None:
                 count, initial = row['processes'], row['config_bytes']
-            if (count != row['processes'] or (count != 1 if arm == 'caddy' else count < 3)
+            if (count != row['processes'] or (count != 1 if arm == 'caddy' else count != 6)
                     or (phase != 'replacement' and row['config_bytes'] != initial)):
                 raise ValueError('process or configuration drift')
             previous = row['cpu_ms']

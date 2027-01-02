@@ -81,3 +81,29 @@ Exercise additions, removals, equal-size replacement, changed command,
 unavailable follow-up and unchanged membership. Reject diagnostic records
 in successful traces. Keep the failed log hash and exit status in the run
 report. No retry, worker exclusions or changes to the protocol gates.
+
+## MR-06. Distinguish checker creation from worker turnover for #15
+
+The two successful stock runs (#166 and #167) observed six serving processes
+at all seven companion boundaries. The third #169 attempt saw a seventh
+direct relayd child at replacement. On the single follow-up the same PID
+was running the readiness checker. The stock script launcher forks before
+executing the checker. MR-06 refines MR-05 classification for this profile
+only. All prior failed samples remain failed.
+
+Require one Caddy process or six companion-side serving processes. Compare
+sorted PID, parent and command against the warm baseline at every boundary.
+If the original companion sample contains seven candidates, allow one
+bounded follow-up using the same ps fields. Require exactly one direct
+relayd leaf to change to the configured checker, with the same PID and
+parent, and the other six identities intact in both samples. Apply the
+same rule at warmup before freezing the baseline. Missing processes,
+unobserved exec, changed parents, multiple extras, other commands,
+replacement at equal count or unavailable confirmation fail the gate.
+
+Use only the original CPU and RSS samples for the six serving processes.
+Report the observed count and confirmed transition separately. Keep raw
+identifiers inside the guest. No repeated sampling until success. Check
+both positive and ambiguous traces, metric selection and host receipt
+mutations. Preserve all other MR and PC gates and the single-attempt limits.
+Rollback restores the MR-05 sampler and matching receipt validation.
