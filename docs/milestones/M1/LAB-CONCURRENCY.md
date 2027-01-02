@@ -114,3 +114,11 @@ record matching the last successful load call for admission. Preserve
 partial observations separately on failure. Check timeout, late events,
 redaction, malformed records and success correlation. Roll back the test
 hooks, host checks and new receipt together. Earlier receipts stay unchanged.
+
+SL-08. On a6493355 the cleartext recovery fixture rebuilt the API server
+without its connection callback. The TLS and handler callbacks survived.
+The guest returned 200 on call 47, but the host rejected zero connections
+with one certificate callback, handler and receipt. Keep that failed result.
+Construct both servers with the same observer. Run the host TLS workload
+on the replacement and assert all four counts before dispatch. The fix
+requires fresh native evidence. It cannot explain the earlier EOF.

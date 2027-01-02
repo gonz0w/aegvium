@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"os"
@@ -132,7 +131,7 @@ func TestLabCompanionPath(t *testing.T) {
 		t.Fatal(e)
 	}
 	var inflight labInflight
-	apiServer := &http.Server{ConnState: inflight.state, ReadHeaderTimeout: time.Second, ErrorLog: log.New(io.Discard, "", 0), TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	apiServer := inflight.apiServer(&tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 		inflight.count(&inflight.row.Hello)
 		switch certMode.Load() {
 		case 1:
@@ -141,7 +140,7 @@ func TestLabCompanionPath(t *testing.T) {
 			return &untrustedCert, nil
 		}
 		return &validCert, nil
-	}}, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	}}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		inflight.count(&inflight.row.Handler)
 		data, e := io.ReadAll(io.LimitReader(r.Body, LabBodyLimit+1))
 		if e != nil {
@@ -167,7 +166,7 @@ func TestLabCompanionPath(t *testing.T) {
 		default:
 			io.WriteString(w, "lab backend\n")
 		}
-	})}
+	}))
 	go func() { apiDone <- apiServer.Serve(tls.NewListener(apiListener, apiServer.TLSConfig)) }()
 	apiRunning := true
 	stopAPI := func() {
@@ -489,7 +488,7 @@ func TestLabCompanionPath(t *testing.T) {
 	if e := <-plainDone; e != http.ErrServerClosed {
 		t.Fatal(e)
 	}
-	apiServer = &http.Server{ReadHeaderTimeout: time.Second, ErrorLog: log.New(io.Discard, "", 0), TLSConfig: apiServer.TLSConfig, Handler: apiServer.Handler}
+	apiServer = inflight.replacement(apiServer)
 	apiListener, e = net.Listen("tcp4", "127.0.0.1:18087")
 	if e != nil {
 		t.Fatal(e)

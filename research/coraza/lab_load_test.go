@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -261,12 +262,16 @@ func TestLabWorkloadsHost(t *testing.T) {
 	defer plain.Close()
 	ca, cert, _, _ := labTLSMaterial(t)
 	secure := httptest.NewUnstartedServer(backend("api.test"))
-	secure.Config.ConnState = inflight.state
+
 	secure.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12,
 		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 			inflight.count(&inflight.row.Hello)
 			return &cert, nil
 		}}
+	// Exercise the same fresh server construction as recovery from the
+	// native cleartext control. The old server must never be reused.
+	first := inflight.apiServer(secure.TLS, secure.Config.Handler)
+	secure.Config = inflight.replacement(first)
 	secure.StartTLS()
 	defer secure.Close()
 	original := LabConfig{Version: 1, Routes: []LabRoute{{Host: "app.test", Backend: plain.URL}, {Host: "api.test", Backend: secure.URL, TLSServerName: "api.test", TLSCAFile: ca}}}
@@ -346,6 +351,21 @@ type labInflight struct {
 	mu    sync.Mutex
 	start time.Time
 	row   labInflightRow
+}
+
+// Keep all three callbacks together across the API fixture restart.
+func (o *labInflight) apiServer(config *tls.Config, handler http.Handler) *http.Server {
+	return &http.Server{
+		ConnState:         o.state,
+		ReadHeaderTimeout: time.Second,
+		ErrorLog:          log.New(io.Discard, "", 0),
+		TLSConfig:         config,
+		Handler:           handler,
+	}
+}
+
+func (o *labInflight) replacement(previous *http.Server) *http.Server {
+	return o.apiServer(previous.TLSConfig, previous.Handler)
 }
 
 func (o *labInflight) begin(id int64) {
