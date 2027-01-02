@@ -22,7 +22,7 @@ def validate(rows):
     if len(rows) != 2*len(PLAN):
         raise ValueError('incomplete matched comparison')
     fields = {'arm','phase','processes','cpu_ms','rss_kib','config_bytes','latency_us',
-              'status','effects','connections','reload_us'}
+              'status','effects','connections','reload_us','observed_processes','checker_exec'}
     for i, arm in enumerate(ARMS):
         count = initial = None
         previous = 0
@@ -31,15 +31,19 @@ def validate(rows):
                     or row['status'] != status or any(type(x) is not int for x in row['status'])
                     or row['effects'] != effects or row['connections'] != len(status)):
                 raise ValueError('matched phase or service outcome changed')
-            if (any(type(row[k]) is not int or row[k] < 0 for k in fields-{'arm','phase','latency_us','status'})
+            if (any(type(row[k]) is not int or row[k] < 0 for k in fields-{'arm','phase','latency_us','status','checker_exec'})
                     or type(row['latency_us']) is not list or len(row['latency_us']) != len(status)
                     or any(type(x) is not int or x <= 0 for x in row['latency_us'])
                     or (row['reload_us'] > 0) != reload or not row['rss_kib'] or not row['config_bytes']
                     or row['cpu_ms'] < previous):
                 raise ValueError('invalid resource measurement')
+            proof = row['checker_exec']
+            if (type(proof) is not bool or (proof and arm != 'companion')
+                    or row['observed_processes'] != row['processes'] + int(proof)):
+                raise ValueError('inconsistent checker evidence')
             if count is None:
                 count, initial = row['processes'], row['config_bytes']
-            if (count != row['processes'] or (count != 1 if arm == 'caddy' else count < 3)
+            if (count != row['processes'] or (count != 1 if arm == 'caddy' else count != 6)
                     or (phase != 'replacement' and row['config_bytes'] != initial)):
                 raise ValueError('process or configuration drift')
             previous = row['cpu_ms']
@@ -55,6 +59,8 @@ def unique(pairs):
 def admit(text, identities):
     rows, receipts, cleaned = [], {}, []
     for line in text.splitlines():
+        if line.startswith('MATCHED-CHANGE'):
+            raise ValueError('serving process change')
         if line.startswith('MATCHED '):
             rows.append(json.loads(line[8:], object_pairs_hook=unique))
         elif line.startswith('MATCHED-CLEAN '):
@@ -90,6 +96,13 @@ def guest_run(guest, work, controls, binary):
     log = work/'matched-resources.log'
     with log.open('wb') as output:
         reply = guest.call('sh -s', data=script, seconds=300, output=output)
+    data = log.read_bytes()
+    result = dict(admitted=False, supervisor_exit=reply.returncode,
+                  log_sha256=hashlib.sha256(data).hexdigest())
     if reply.returncode:
-        raise RuntimeError('matched study failed; partial log retained')
-    return {**admit(log.read_text(), identities), 'log_sha256':hashlib.sha256(log.read_bytes()).hexdigest()}
+        # The caller records this failure before stopping the profile.
+        result['membership_change'] = any(line.startswith(b'MATCHED-CHANGE ')
+                                          for line in data.splitlines())
+        return result
+    result.update(admit(data.decode(), identities))
+    return result

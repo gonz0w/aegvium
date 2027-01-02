@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"os"
@@ -131,7 +130,9 @@ func TestLabCompanionPath(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	apiServer := &http.Server{ReadHeaderTimeout: time.Second, ErrorLog: log.New(io.Discard, "", 0), TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	var inflight labInflight
+	apiServer := inflight.apiServer(&tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+		inflight.count(&inflight.row.Hello)
 		switch certMode.Load() {
 		case 1:
 			return &wrongCert, nil
@@ -139,7 +140,8 @@ func TestLabCompanionPath(t *testing.T) {
 			return &untrustedCert, nil
 		}
 		return &validCert, nil
-	}}, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	}}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inflight.count(&inflight.row.Handler)
 		data, e := io.ReadAll(io.LimitReader(r.Body, LabBodyLimit+1))
 		if e != nil {
 			http.Error(w, "read failed", 500)
@@ -151,6 +153,7 @@ func TestLabCompanionPath(t *testing.T) {
 		}
 		mu.Lock()
 		receipts = append(receipts, labBackendReceipt{string(data), clean, "api.test", r.Host})
+		inflight.count(&inflight.row.Receipts)
 		mu.Unlock()
 		defer control.enter(r)()
 		switch r.URL.Path {
@@ -163,7 +166,7 @@ func TestLabCompanionPath(t *testing.T) {
 		default:
 			io.WriteString(w, "lab backend\n")
 		}
-	})}
+	}))
 	go func() { apiDone <- apiServer.Serve(tls.NewListener(apiListener, apiServer.TLSConfig)) }()
 	apiRunning := true
 	stopAPI := func() {
@@ -313,7 +316,7 @@ func TestLabCompanionPath(t *testing.T) {
 		for k, v := range extra {
 			r.Header[k] = v
 		}
-		response, e := c.Do(r)
+		response, e := c.Do(call.traced(r))
 		if e != nil {
 			finish("roundtrip", 0, e)
 			return 0, true
@@ -485,7 +488,7 @@ func TestLabCompanionPath(t *testing.T) {
 	if e := <-plainDone; e != http.ErrServerClosed {
 		t.Fatal(e)
 	}
-	apiServer = &http.Server{ReadHeaderTimeout: time.Second, ErrorLog: log.New(io.Discard, "", 0), TLSConfig: apiServer.TLSConfig, Handler: apiServer.Handler}
+	apiServer = inflight.replacement(apiServer)
 	apiListener, e = net.Listen("tcp4", "127.0.0.1:18087")
 	if e != nil {
 		t.Fatal(e)
@@ -623,7 +626,7 @@ func TestLabCompanionPath(t *testing.T) {
 		response.Body.Close()
 		return response.StatusCode
 	}
-	runLabWorkloads(t, labLoadFixture{control: control, mu: &mu, receipts: &receipts, request: func(method, path, host, media, body string) int {
+	runLabWorkloads(t, labLoadFixture{inflight: &inflight, trace: trace, control: control, mu: &mu, receipts: &receipts, request: func(method, path, host, media, body string) int {
 		code, _ := request("load", client, method, path, host, media, body, nil)
 		return code
 	}, health: healthOnce, signalReload: signalReload, expectEvent: expectEvent, events: events, replacement: replacementData})

@@ -63,3 +63,23 @@ class ProtocolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             result = P.guest_run(guest, Path(root), {'receipts':self.hashes}, '7'*64, self.prepared, Mock())
         self.assertFalse(result['admitted'])
+
+    def test_stock_identity_order_binding_and_restoration(self):
+        extra = ['SENDER-ALIAS\tactive', '=== RUN   TestStockClientIdentity',
+                 'PROTOCOL-IDENTITY\tdefault\t200\t1', 'PROTOCOL-IDENTITY\ttuple\t452\t0',
+                 'PROTOCOL-IDENTITY\taddress\t451\t0', 'PROTOCOL-IDENTITY\trecovery\t200\t1',
+                 '--- PASS: TestStockClientIdentity (8.42s)', 'PASS', 'SENDER-ALIAS\trestored']
+        index = next(i for i,line in enumerate(self.lines) if line.startswith('SENDER-COUNTER'))
+        def admit(rows, states=10):
+            lines = self.lines[:index]+rows+self.lines[index:]
+            lines[index+len(rows)] = lines[index+len(rows)].rsplit('\t',1)[0]+'\t'+str(states)
+            return P.admit('\n'.join(lines), self.hashes, self.prepared, identity=True)
+        self.assertEqual(len(admit(extra)['identity']), 4)
+        for i in range(len(extra)):
+            for replacement in ([], [extra[i]]*2, [extra[i]+'0']):
+                with self.subTest(i=i), self.assertRaises(ValueError):
+                    admit(extra[:i]+replacement+extra[i+1:])
+        with self.assertRaises(ValueError):
+            admit(extra, 9)
+        with self.assertRaises(ValueError):
+            self.admit(self.lines[:index]+extra+self.lines[index:])

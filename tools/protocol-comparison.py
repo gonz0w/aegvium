@@ -8,7 +8,7 @@ VIEWS = ('rules', 'interfaces', 'timeouts', 'memory', 'anchors', 'tables', 'conf
 SHA = re.compile('[0-9a-f]{64}')
 
 
-def admit(text, hashes, prepared):
+def admit(text, hashes, prepared, *, identity=False):
     pre = prepared['preflight']
     if (not pre['admitted'] or set(pre['before_views']) != set(VIEWS)
             or not all(SHA.fullmatch(v) for v in hashes.values())):
@@ -47,6 +47,18 @@ def admit(text, hashes, prepared):
         if not re.fullmatch(r'--- PASS: TestProtocolComparison \([0-9]+\.[0-9]+s\)', next(events, '')):
             raise ValueError('missing protocol test completion')
         require('PASS')
+    decisions = []
+    if identity:
+        require('SENDER-ALIAS', 'active')
+        require('=== RUN   TestStockClientIdentity')
+        for label, status, effects in (('default',200,1), ('tuple',452,0), ('address',451,0), ('recovery',200,1)):
+            require('PROTOCOL-IDENTITY', label, str(status), str(effects))
+            decisions.append(dict(case=label, status=status, effects=effects))
+        if not re.fullmatch(r'--- PASS: TestStockClientIdentity \([0-9]+\.[0-9]+s\)', next(events, '')):
+            raise ValueError('missing identity test completion')
+        require('PASS')
+        require('SENDER-ALIAS', 'restored')
+    minimum = 6 + len(decisions)
     counters = {}
     for label in ('allow', 'deny'):
         fields = take()
@@ -56,7 +68,7 @@ def admit(text, hashes, prepared):
         values = list(map(int, fields[3:]))
         _, packets, size, pin, bin_, pout, bout, states = values
         if (pin+pout != packets or bin_+bout != size
-                or (label == 'allow' and (states < 6 or packets < 6 or not size or not values[0]))
+                or (label == 'allow' and (states < minimum or packets < minimum or not size or not values[0]))
                 or (label == 'deny' and (packets or size or states))):
             raise ValueError('unexpected protected sender activity')
         counters[label] = values
@@ -70,11 +82,11 @@ def admit(text, hashes, prepared):
     require('SENDER', 'cleanup', 'verified')
     if next(events, None) is not None:
         raise ValueError('extra protocol evidence')
-    return {'admitted': True, 'rows': rows, 'counters': counters, 'daemon_sha256': daemon[2],
+    return {'admitted': True, 'identity': decisions, 'rows': rows, 'counters': counters, 'daemon_sha256': daemon[2],
             'restored_views': pre['before_views'], 'cleanup': 'verified'}
 
 
-def guest_run(guest, work, controls, binary, prepared, sender):
+def guest_run(guest, work, controls, binary, prepared, sender, *, identity=False):
     hashes = dict(prepared['hashes'], connector=binary)
     hashes.update({k:controls['receipts'][k] for k in ('engine','program','checker','relayd')})
     if not prepared['preflight']['admitted'] or not all(SHA.fullmatch(v) for v in hashes.values()):
@@ -82,12 +94,13 @@ def guest_run(guest, work, controls, binary, prepared, sender):
     script = sender.script(hashes, prepared['relay_uid'])
     log = work/'protocol-comparison.log'
     with log.open('wb') as output:
-        reply = guest.call('AEGVIUM_SENDER_STAGE=protocol sh -s', data=script, seconds=240, output=output)
+        stage = 'identity' if identity else 'protocol'
+        reply = guest.call('AEGVIUM_SENDER_STAGE='+stage+' sh -s', data=script, seconds=240, output=output)
     result = {'admitted':False, 'hashes':hashes, 'log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),
               'supervisor_exit':reply.returncode}
     if not reply.returncode:
         try:
-            result.update(admit(log.read_text(), hashes, prepared))
+            result.update(admit(log.read_text(), hashes, prepared, identity=identity))
         except ValueError as error:
             result['error'] = str(error)
     return result

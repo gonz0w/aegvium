@@ -20,6 +20,31 @@ class TransportDiagnosticsTests(unittest.TestCase):
         row=json.loads(lines[index].split(' ',1)[1]);row[key]=value;lines[index]='LAB-TRANSPORT '+json.dumps(row)
         return '\n'.join(lines)+'\n'
 
+    def test_inflight_entry_requires_one_matching_held_call(self):
+        text = self.text()
+        line = next(x for x in text.splitlines() if x.startswith('LAB-INFLIGHT '))
+        row = LAB.admit(text, baseline.LabProxyTests.hashes)['inflight']
+        self.assertEqual(row['expected_id'], 52)
+        for bad in (text.replace(line, ''), text + line, text.replace(line, line.replace('{', '{"handlers":1,'))):
+            with self.assertRaises(ValueError):
+                LAB.admit(bad, baseline.LabProxyTests.hashes)
+        for key, value in [('handlers', True), ('new_connections', 2), ('certificate_calls', 0),
+                           ('receipts', 0), ('entered', False), ('client_queued', True),
+                           ('expected_id', 51), ('elapsed_ms', -1), ('raw', 'private')]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                LAB.admit(text.replace(line, 'LAB-INFLIGHT '+json.dumps({**row, key:value})),
+                          baseline.LabProxyTests.hashes)
+
+    def test_inflight_timeout_retains_partial_window_only(self):
+        row = dict(expected_id=47, elapsed_ms=1001, new_connections=1, certificate_calls=1,
+                   handlers=0, receipts=0, entered=False, client_queued=True)
+        text = 'LAB-INFLIGHT '+json.dumps(row)
+        self.assertEqual(LAB.inflight_diagnostic(text), row)
+        with self.assertRaises(ValueError):
+            LAB.inflight_diagnostic(text, dict(id=47, status=200, stage='complete'))
+        with self.assertRaises(ValueError):
+            LAB.inflight_diagnostic('LAB-INFLIGHT '+json.dumps(dict(row, receipts=1)))
+
     def test_complete_names_correlate_with_original_outcomes(self):
         result=LAB.admit(self.text(),baseline.LabProxyTests.hashes)
         diagnostic=result['transport_diagnostics']
@@ -42,6 +67,7 @@ class TransportDiagnosticsTests(unittest.TestCase):
 
     def test_partial_failure_observed_without_success_or_retry(self):
         row={'id':1,'case':'reload-app-during','start_ms':100,'duration_ms':1,'status':0,'stage':'roundtrip','class':'reset','health_samples':3,'health_age_ms':10}
+        row['milestones'] = dict.fromkeys(LAB.MILESTONES, -1)
         text='LAB-TRANSPORT '+json.dumps(row)+'\n--- FAIL: TestLabCompanionPath (1.0s)\nFAIL\n'
         observed=LAB.transport_diagnostics(text)
         self.assertTrue(observed['valid']);self.assertFalse(observed['complete']);self.assertEqual(observed['rows'],[row])
@@ -61,3 +87,18 @@ class TransportDiagnosticsTests(unittest.TestCase):
         with self.assertRaises(ValueError):LAB.admit('\n'.join(full)+'\n',baseline.LabProxyTests.hashes)
         old=LAB.transport_diagnostics('historical fixture with no transport namespace\n')
         self.assertEqual(old['rows'],[]);self.assertFalse(old['complete'])
+
+    def test_milestone_bounds_order_and_redaction(self):
+        good = dict.fromkeys(LAB.MILESTONES, 0)
+        for bad in (None, {}, dict(good, address='private'), dict(good, acquired_ms=True),
+                    dict(good, tls_start_ms=-2), dict(good, first_byte_ms=-1),
+                    dict(good, connected_ms=1), dict(good, tls_ok_ms=-1),
+                    dict(good, wrote_ms=2), dict(good, acquired_ms=-1)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                LAB.transport_diagnostics(self.mutate('milestones', bad))
+        # A local write callback can lag the first response byte.
+        LAB.transport_diagnostics(self.mutate('milestones', dict(good, wrote_ms=-1)))
+        LAB.transport_diagnostics(self.mutate('milestones', dict(good, wrote_ms=1)))
+        duplicate = self.text().replace('"tls_ok_ms":', '"tls_ok_ms": 0, "tls_ok_ms":', 1)
+        with self.assertRaises(ValueError):
+            LAB.transport_diagnostics(duplicate)

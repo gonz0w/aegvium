@@ -25,7 +25,34 @@ def admit_load(row):
     return row
 
 TRACE_CLASSES={'none','body-limit','cancelled','deadline','refused','reset','broken-pipe','unreachable','unexpected-eof','eof','closed','tls-certificate','tls-protocol','dns','timeout','other'}
-TRACE_KEYS={'id','case','start_ms','duration_ms','status','stage','class','health_samples','health_age_ms'}
+TRACE_KEYS={'milestones','id','case','start_ms','duration_ms','status','stage','class','health_samples','health_age_ms'}
+
+
+MILESTONES = ('connected_ms', 'tls_start_ms', 'tls_ok_ms', 'acquired_ms',
+              'wrote_ms', 'first_byte_ms')
+
+
+def unique_trace_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError('duplicate transport field')
+    return fields
+
+
+def validate_milestones(row):
+    values = row['milestones']
+    if (type(values) is not dict or set(values) != set(MILESTONES)
+            or any(type(v) is not int or not -1 <= v <= row['duration_ms'] for v in values.values())):
+        raise ValueError('invalid transport milestones')
+    # This fixture uses fresh HTTPS connections to a numeric loopback address.
+    # A response can arrive while the write callback is still pending.
+    connected, start, secure, acquired, wrote, first = (values[k] for k in MILESTONES)
+    for prior, event in ((connected, start), (start, secure), (secure, acquired),
+                         (acquired, wrote), (acquired, first)):
+        if event >= 0 and not 0 <= prior <= event:
+            raise ValueError('transport milestone order')
+    if row['status'] and first < 0:
+        raise ValueError('missing first response byte')
 
 
 def transport_diagnostics(text, complete=False):
@@ -33,7 +60,7 @@ def transport_diagnostics(text, complete=False):
     rows=[]
     for line in text.splitlines():
         if 'LAB-TRANSPORT {' not in line:continue
-        row=json.loads(line.split('LAB-TRANSPORT ',1)[1])
+        row=json.loads(line.split('LAB-TRANSPORT ',1)[1], object_pairs_hook=unique_trace_fields)
         if not isinstance(row,dict) or set(row)!=TRACE_KEYS:raise ValueError('transport diagnostic schema drift')
         integers=('id','start_ms','duration_ms','status','health_samples','health_age_ms')
         if any(type(row[k])is not int for k in integers) or any(not isinstance(row[k],str) for k in ('case','stage','class')):raise ValueError('transport diagnostic type drift')
@@ -42,6 +69,7 @@ def transport_diagnostics(text, complete=False):
         if row['stage']=='roundtrip':
             if row['status']!=0 or row['class']=='none':raise ValueError('transport failure disguised')
         elif not 100<=row['status']<=599 or (row['stage']=='complete')!=(row['class']=='none'):raise ValueError('transport completion inconsistent')
+        validate_milestones(row)
         if row['health_samples']==0:
             if row['health_age_ms']!=-1:raise ValueError('unsampled health given age')
         elif not 0<=row['health_age_ms']<=row['start_ms']+row['duration_ms']+1:raise ValueError('transport health age invalid')
@@ -55,6 +83,29 @@ def transport_diagnostics(text, complete=False):
     if final and (int(finals[0])!=len(rows) or sorted(ids)!=list(range(1,len(rows)+1))):raise ValueError('transport calls missing')
     if complete and (not final or not rows):raise ValueError('transport diagnostics incomplete')
     return {'valid':True,'complete':final,'call_count':len(rows),'rows':sorted(rows,key=lambda r:r['id'])}
+
+
+def inflight_diagnostic(text, load=None):
+    lines = [line.split('LAB-INFLIGHT', 1)[1] for line in text.splitlines() if 'LAB-INFLIGHT' in line]
+    if not lines and load is None:
+        return None
+    if len(lines) != 1:
+        raise ValueError('missing or duplicate inflight observation')
+    row = json.loads(lines[0], object_pairs_hook=unique_trace_fields)
+    counts = ('new_connections', 'certificate_calls', 'handlers', 'receipts')
+    flags = ('entered', 'client_queued')
+    if (type(row) is not dict or set(row) != {*counts, *flags, 'expected_id', 'elapsed_ms'}
+            or any(type(row[k]) is not bool for k in flags)
+            or any(type(row[k]) is not int for k in (*counts, 'expected_id', 'elapsed_ms'))
+            or not 1 <= row['expected_id'] <= 200 or not 0 <= row['elapsed_ms'] <= 120000
+            or not 200 >= row['new_connections'] >= row['certificate_calls'] >= row['handlers']
+            >= row['receipts'] >= int(row['entered'])):
+        raise ValueError('invalid inflight observation')
+    if load is not None and (not row['entered'] or row['client_queued']
+            or any(row[k] != 1 for k in counts)
+            or row['expected_id'] != load['id'] or load['status'] != 200 or load['stage'] != 'complete'):
+        raise ValueError('inflight entry and transport disagree')
+    return row
 
 
 def admit(text,hashes):
@@ -115,7 +166,8 @@ def admit(text,hashes):
     readiness=[r for r in diagnostics['rows'] if r['case']=='readiness']
     load=[r for r in diagnostics['rows'] if r['case']=='load']
     if not readiness or readiness[-1]['status']!=421 or len(load)!=10 or sorted(r['status'] for r in load)!=[200]*7+[403]*2+[503]:raise ValueError('transport readiness/load coverage incomplete')
-    return {'admitted':True,'case_count':len(EXPECTED), 'load_case_count':len(LOAD_PHASES),'loads':[loads[p] for p in sorted(loads)],'config':config,'reload':reload,'cases':[rows[n] for n in sorted(rows)],'receipts':receipts,'transport_diagnostics':diagnostics}
+    inflight = inflight_diagnostic(text, load[-1])
+    return {'admitted':True,'inflight':inflight,'case_count':len(EXPECTED), 'load_case_count':len(LOAD_PHASES),'loads':[loads[p] for p in sorted(loads)],'config':config,'reload':reload,'cases':[rows[n] for n in sorted(rows)],'receipts':receipts,'transport_diagnostics':diagnostics}
 
 def guest_run(guest,work,binary,checker,native_program=None):
     program=ROOT/'.tools/research/labproxy-openbsd-amd64';profile=(ROOT/'research/relayd/lab-proxy.conf').read_bytes()
@@ -135,6 +187,8 @@ def guest_run(guest,work,binary,checker,native_program=None):
     result={'hashes':hashes,'log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),'supervisor_exit':reply.returncode,'admitted':False,'native_program':native_program is not None}
     try:result['transport_diagnostics']=transport_diagnostics(log.read_text())
     except (ValueError,KeyError,TypeError) as error:result['transport_diagnostics']={'valid':False,'complete':False,'error':str(error)}
+    try:result['inflight']=inflight_diagnostic(log.read_text())
+    except ValueError:result['inflight']={'valid':False}
     try:result.update(admit(log.read_text(),hashes))
     except (ValueError,KeyError,TypeError) as error:result['admission_error']=str(error)
     if reply.returncode:result['admitted']=False

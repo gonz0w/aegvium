@@ -325,6 +325,8 @@ class RunnerProgressTests(unittest.TestCase):
                 scope = 'stock-configured-caddy' if stock_caddy else 'stock-native-connector'
                 if '--matched-resources' in flags:
                     scope = 'stock-protocol-comparison' if '--protocol-comparison' in flags else 'stock-matched-resources'
+                if '--stock-identity' in flags:
+                    scope = 'stock-client-identity'
                 self.assertEqual(report['scope'], scope)
                 self.assertEqual(report['profile']['deadline_seconds'], 3600)
                 self.assertEqual(report['profile']['connector_build_deadline_seconds'], 3000)
@@ -339,7 +341,8 @@ class RunnerProgressTests(unittest.TestCase):
                     if '--protocol-comparison' in flags and connector_fault in (None, 'protocol'):
                         selected.add(ENGINE.PROTOCOL.__name__)
                         protocol.assert_called_once_with(guest_type.return_value, work, lab.return_value,
-                                                         digest, {'admitted': True}, ENGINE.SENDER)
+                                                         digest, {'admitted': True}, ENGINE.SENDER,
+                                                         identity='--stock-identity' in flags)
                     if connector_fault and connector_fault not in ('metrics', 'protocol'):
                         matched.assert_not_called()
                     else:
@@ -434,6 +437,15 @@ class RunnerProgressTests(unittest.TestCase):
         self.assertFalse(report['passed'])
         self.assertEqual(report['progress']['stopped_stage'], 'native')
         self.assertTrue(journal['finished'] and journal['teardown_verified'])
+
+    def test_stock_identity_requires_protocol_admission(self):
+        for fault in (None, 'protocol'):
+            status, report, journal = self.exercise(
+                ['--official-baseline', '--lab-proxy', '--connector-comparison', '--connector-source-build',
+                 '--configured-caddy', '--matched-resources', '--protocol-comparison', '--stock-identity'],
+                connector_fault=fault)
+            self.assertEqual(status, int(bool(fault)))
+            self.assertEqual(report['passed'], fault is None)
 
     def test_protocol_after_matched_admission(self):
         for fault, stopped in ((None, None), ('metrics','matched_resources'), ('protocol','protocol_comparison')):

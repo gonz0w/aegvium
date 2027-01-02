@@ -59,3 +59,51 @@ Report the steady CPU delta relative to warmup and sampled RSS in KiB.
 Configuration size is the active serialized JSON length only. Exclude the
 relayd profile, certificates, logs, cache and driver from that size. Neither
 arm measures peak temporary storage or complete appliance cost.
+
+## MR-05. Serving process diagnostics for #15
+
+The first #169 companion run passed warm and steady samples with six
+processes, then failed membership equality at rejected reload. The previous
+trace has no identifiers or changed sample. A fork before checker exec could
+appear as an extra relayd descendant. Worker turnover and incomplete process
+observations remain possible. None is established by a count alone.
+
+Keep the same ps fields, descendant selection, sampling times and exact sorted
+PID comparison. A change, including replacement at equal count, is terminal.
+Only after failure, compare one more bounded observation for diagnosis.
+Report arm, phase, counts before and after, additions, removals, direct relay
+children added, whether removed IDs disappeared, changed command or left
+the tree, and how many additions still appear as relayd, a checker
+or another command, or no longer appear. An unavailable observation cannot
+clear failure. No PID, process listing or command line leaves the guest.
+
+Exercise additions, removals, equal-size replacement, changed command,
+unavailable follow-up and unchanged membership. Reject diagnostic records
+in successful traces. Keep the failed log hash and exit status in the run
+report. No retry, worker exclusions or changes to the protocol gates.
+
+## MR-06. Distinguish checker creation from worker turnover for #15
+
+The two successful stock runs (#166 and #167) observed six serving processes
+at all seven companion boundaries. The third #169 attempt saw a seventh
+direct relayd child at replacement. On the single follow-up the same PID
+was running the readiness checker. The stock script launcher forks before
+executing the checker. MR-06 refines MR-05 classification for this profile
+only. All prior failed samples remain failed.
+
+Require one Caddy process or six companion-side serving processes. Compare
+sorted PID, parent and command against the warm baseline at every boundary.
+If the original companion sample contains seven candidates, allow one
+bounded follow-up using the same ps fields. Require exactly one direct
+relayd leaf to change to the configured checker, with the same PID and
+parent, and the other six identities intact in both samples. Apply the
+same rule at warmup before freezing the baseline. Missing processes,
+unobserved exec, changed parents, multiple extras, other commands,
+replacement at equal count or unavailable confirmation fail the gate.
+
+Use only the original CPU and RSS samples for the six serving processes.
+Report the observed count and confirmed transition separately. Keep raw
+identifiers inside the guest. No repeated sampling until success. Check
+both positive and ambiguous traces, metric selection and host receipt
+mutations. Preserve all other MR and PC gates and the single-attempt limits.
+Rollback restores the MR-05 sampler and matching receipt validation.

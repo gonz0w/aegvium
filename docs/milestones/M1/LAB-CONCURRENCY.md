@@ -65,3 +65,60 @@ The three previously failing reload cases met their response and backend
 effect expectations. Source, base, application, listener, TLS and VM
 teardown checks passed. The [original failure](../../../research/native/request-wire-native-failure.json)
 remains unexplained. This run did not include the later 52-row wire study.
+
+## Passive companion EOF diagnostics for #15
+
+SL-04. Run 4f8365df on the second #169 candidate recorded four round-trip
+EOFs without a response or backend effect. The calls began 1,912–2,306 ms
+after the trace origin and ended by 2,385 ms. The reload observer had not
+started. The request trace alone cannot identify the closing endpoint.
+
+Extend the test client's existing per-call record with elapsed milliseconds
+from request start to the first successful TCP connect, TLS start, successful
+TLS completion, connection acquisition, successful request write and first
+response byte. Record -1 for a milestone unobserved at completion. Freeze
+the snapshot when the call finishes. Concurrent callbacks may arrive late,
+and response reading may overlap writing. A local write does not establish
+upstream receipt. Never retain addresses, certificate data, request bytes,
+raw errors or a process inventory.
+
+SL-05. Keep the same HTTP client, timeouts, call sequence, health observer,
+failure classification and all response, effect and teardown gates. No extra
+probe, retry or parser study. Check callback ordering where guaranteed,
+bounds, redaction, late callbacks and incomplete failure receipts. Reject
+missing or inconsistent milestone fields on new runs. Keep the original
+receipts under their original schema. Rollback removes the test hooks and
+corresponding receipt fields and tests together. No application binary source
+or runtime policy changes.
+
+## Before the in-flight reload
+
+SL-06. On c1b2e226 the last load call completed TLS at 422 ms and wrote
+at 423 ms. EOF followed at 435 ms without a response byte. The coordinator
+timed out waiting for backend entry before sending SIGHUP. The client
+trace cannot distinguish a missing upstream connection from a backend
+handshake or handler interruption. The reload under test had not begun.
+
+Observe only the existing API fixture during the single in-flight call
+after mixed work completes. Count new connections, certificate selection
+callbacks, handler starts and appended API receipts. Snapshot at the entry
+or timeout decision before signaling or releasing. Record the expected
+next transport ID, elapsed milliseconds, entry outcome and whether the
+client result was already queued. Ignore late callbacks. Counts cover
+the window, without attributing a particular socket or an EOF to a process.
+
+SL-07. Preserve the one-second entry wait, held work, signal ordering,
+response, health, effect, cleanup and subsequent gates. No added traffic,
+retries, runtime changes or raw event data. Require one coherent entry
+record matching the last successful load call for admission. Preserve
+partial observations separately on failure. Check timeout, late events,
+redaction, malformed records and success correlation. Roll back the test
+hooks, host checks and new receipt together. Earlier receipts stay unchanged.
+
+SL-08. On a6493355 the cleartext recovery fixture rebuilt the API server
+without its connection callback. The TLS and handler callbacks survived.
+The guest returned 200 on call 47, but the host rejected zero connections
+with one certificate callback, handler and receipt. Keep that failed result.
+Construct both servers with the same observer. Run the host TLS workload
+on the replacement and assert all four counts before dispatch. The fix
+requires fresh native evidence. It cannot explain the earlier EOF.

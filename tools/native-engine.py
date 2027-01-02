@@ -801,6 +801,7 @@ def run():
     parser.add_argument('--request-wire', action='store_true')
     parser.add_argument('--connector-comparison', action='store_true')
     parser.add_argument('--matched-resources', action='store_true')
+    parser.add_argument('--stock-identity', action='store_true')
     parser.add_argument('--protocol-comparison', action='store_true')
     parser.add_argument('--configured-caddy', action='store_true')
     parser.add_argument('--connector-source-build', action='store_true')
@@ -819,6 +820,8 @@ def run():
     component_mode = args.lifecycle_components or args.lifecycle_source_build or stock_case is not None
     stock_connector = args.official_baseline and args.connector_source_build and args.connector_comparison
     stock_caddy = stock_connector and args.configured_caddy and args.lab_proxy
+    if args.stock_identity and not (stock_caddy and args.protocol_comparison):
+        parser.error('stock identity requires the complete protocol profile')
     if args.protocol_comparison and not args.matched_resources:
         parser.error('protocol comparison requires the complete matched profile')
     if args.matched_resources and not stock_caddy:
@@ -829,7 +832,7 @@ def run():
         if sum(bool(value) for value in vars(args).values()) != (3 if stock_companion else 2):
             parser.error('stock engine build excludes all other studies')
     elif stock_connector:
-        if sum(bool(value) for value in vars(args).values()) != (5 if stock_caddy else 3) + int(args.matched_resources) + int(args.protocol_comparison):
+        if sum(bool(value) for value in vars(args).values()) != (5 if stock_caddy else 3) + int(args.matched_resources) + int(args.protocol_comparison) + int(args.stock_identity):
             parser.error('select the stock connector alone or with both lab-proxy and configured-caddy')
     elif args.official_baseline and not component_mode:
         parser.error('official baseline requires one supported stock profile')
@@ -907,7 +910,7 @@ def run():
     if stock_caddy:
         report['scope'] = 'stock-matched-resources' if args.matched_resources else 'stock-configured-caddy'
         if args.protocol_comparison:
-            report['scope'] = 'stock-protocol-comparison'
+            report['scope'] = 'stock-client-identity' if args.stock_identity else 'stock-protocol-comparison'
         report['stock_caddy'] = {
             'host_cross_connector_sha256': digest(ROOT / '.tools/research/connector-openbsd-amd64.test'),
             'host_cross_program_sha256': digest(ROOT / '.tools/research/labproxy-openbsd-amd64')}
@@ -1130,7 +1133,7 @@ def run():
                 prepared = SENDER.prepare_guest(guest, work)
                 report['protocol_preparation'] = prepared
                 result = PROTOCOL.guest_run(guest, work, report['lab_proxy'], configured['receipts']['binary'],
-                                            prepared, SENDER)
+                                            prepared, SENDER, identity=args.stock_identity)
                 report['protocol_comparison'] = result
                 if not result['admitted']:
                     raise ValueError('protocol comparison not admitted')
